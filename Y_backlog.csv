@@ -1,10 +1,10 @@
 ID,Эпик,Задача,Оценка_ч,Зависит_от,Критерии_приёмки,Status
-Y-001,E0 Foundation,"Создать private monorepo, README, .gitignore, Makefile",2,,make help; secrets не коммитятся,IN_PROGRESS
+Y-001,E0 Foundation,"Создать private monorepo, README, .gitignore, Makefile",2,,make help; secrets не коммитятся,DONE
 Y-002,E0 Foundation,"Docker Compose: PostgreSQL, API, healthchecks, volumes",3,Y-001,docker compose up -d запускает DB и API; healthchecks зелёные,DONE
 Y-003,E0 Foundation,Миграции и schema.sql базовых сущностей,5,Y-002,up/down на пустой БД; внешние ключи и user_id,DONE
 Y-004,E0 Foundation,"Go API каркас, конфиг, graceful shutdown, healthz/readyz",4,"Y-001,Y-002",go test ./...; /healthz=200; /readyz учитывает БД,DONE
 Y-005,E0 Foundation,OpenAPI contract + Swagger UI и единый формат ошибок,4,Y-004,спецификация валидна; swagger доступен только локально/после auth,DONE
-Y-006,E0 Foundation,"GitHub Actions: go test/vet, lint, migrations, web build later",3,"Y-001,Y-004",PR blocked by failing checks; без API keys,IN_PROGRESS
+Y-006,E0 Foundation,"GitHub Actions: go test/vet, lint, migrations, web build later",3,"Y-001,Y-004",PR blocked by failing checks; без API keys,DONE
 Y-007,E1 Identity & Security,Одноразовая установка владельца + Argon2id,6,"Y-003,Y-004",одна регистрация атомарно; вторая отклоняется; нет ID=1,TODO
 Y-008,E1 Identity & Security,"Сессии/cookie для web, токены Keychain iOS, access guard",7,Y-007,неавторизованный 401; чужой user_id не принимается,TODO
 Y-009,E1 Identity & Security,"Безопасные файлы: лимиты, тип, random paths, ACL, consent",5,Y-007,проверка размера/сигнатуры; запрет path traversal; нет утечки в логах,TODO

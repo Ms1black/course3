@@ -66,5 +66,15 @@
   Добавлены CI-проверки `make help` на Ubuntu/macOS и игнорирования локальных файлов.
 - GitHub API подтвердил защиту `main`: обязательный `foundation`, `strict=true`,
   `enforce_admins=true`, force push и удаление запрещены.
-- Обновлённый workflow и итоговый check `foundation` ещё ожидают первого прогона.
+- Обновлённый workflow прошёл на push:
+  [41314456648](https://github.com/Ms1black/course3/actions/runs/41314456648),
+  и на pull request:
+  [41315382786](https://github.com/Ms1black/course3/actions/runs/41315382786).
+  Все jobs success: `layout (ubuntu-latest)`, `layout (macos-latest)`, `api`
+  (включая race), `contract`, `stack`, `foundation`.
+- [PR #1](https://github.com/Ms1black/course3/pull/1) готов к рассмотрению;
+  GitHub сообщил `mergeable=true`, `mergeable_state=clean` после успешных checks.
+  Обязательность check подтверждена настройками защиты; намеренно неуспешный PR
+  для отрицательной проверки не создавался.
+- Y-001–Y-006 отмечены `DONE`; задачи начиная с Y-007 остаются в backlog.
   Порядок ручной проверки: [checklist-foundation.md](checklist-foundation.md).

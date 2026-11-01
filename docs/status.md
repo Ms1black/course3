@@ -10,12 +10,12 @@ HTTP-адаптер, сервис готовности и PostgreSQL-инфра�
 
 | ID | Реализация | Что ещё нужно для закрытия |
 |---|---|---|
-| Y-001 | Структура, README, .gitignore, Makefile; исходники опубликованы, GitHub Private подтверждён API | Осталась новая проверка `make help` на Linux/macOS в CI |
+| Y-001 | **DONE**: структура, README, .gitignore, Makefile; исходники опубликованы, GitHub Private подтверждён API | `make help` и исключение локальных файлов проверены на Ubuntu/macOS в CI |
 | Y-002 | **DONE**: Compose, healthchecks, volume, автоматические миграции | Проверено на порту 18080; 8080 зарезервирован/недоступен в текущей Windows |
 | Y-003 | **DONE**: up/down SQL базовых сущностей; составные FK | Проверены up → down → up, tenant FK, отрицательные оценки и интервалы. Запрет циклов зависимостей будет добавлен с task API |
 | Y-004 | **DONE**: Go API, config, graceful shutdown, liveness/readiness | go test, vet, build успешны; healthz/readyz HTTP 200; отказ и таймаут БД покрыты unit tests |
 | Y-005 | **DONE**: контракт реализованных маршрутов, Swagger, единые ошибки | Redocly lint: 0 ошибок, 1 style warning про `/swagger/`; доступ по HTTP проверен. Контракт business endpoints добавляется с реализацией |
-| Y-006 | CI test/vet/format/build, contract lint, stack и migration up/down; main защищён обязательным `foundation`, включая администратора | Предыдущий CI успешен; требуется прогон обновлённого workflow с `layout` и общим `foundation` |
+| Y-006 | **DONE**: CI test/vet/race/format/build, contract lint, stack и migration up/down; main защищён обязательным `foundation`, включая администратора | Push и PR workflow успешны: [прогон PR](https://github.com/Ms1black/course3/actions/runs/41315382786). Ветка должна быть актуальна; force push и удаление запрещены |
 | Y-007–Y-024 | Не реализованы | Identity → task core → AI → planner → web/iOS → E2E |
 | Y-025 | Request ID, таймауты, приватные логи, счётчики | Полные error/latency metrics и проверка всех будущих модулей |
 | Y-026 | Не реализована | Бэкапы БД+файлов и реальный restore drill |
