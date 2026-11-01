@@ -48,3 +48,23 @@
   Это не подтверждает сохранение или публикацию проекта в Git.
 - GNU Make не найден в PATH; `make help` не проверен. Приватность GitHub
   и наличие принимаемых исходников на GitHub не проверены. Y-001 не закрыт.
+
+## Приёмка Y-001–Y-006 — 01.11.2026
+
+- Состояние изменилось после подготовки первоначального чеклиста: локальный
+  коммит `4eac377` опубликован в `main`; GitHub API подтвердил `private=true`
+  и совпадение SHA удалённой ветки. Предыдущий workflow:
+  [41310103044](https://github.com/Ms1black/course3/actions/runs/41310103044) — success.
+- Локально повторены `go test -count=1 ./...`, `go vet ./...`, build и проверка
+  gofmt: PASS. Docker API пересобран; `db` и `api` healthy, `migrate` exit 0.
+- `/healthz`, `/readyz`, `/swagger/`, `/openapi.yaml`, `/metrics`: HTTP 200;
+  у ответов есть `X-Request-ID`.
+- На отдельном проекте `y-foundation-054f388b61` проверены пустая БД → up →
+  schema assertions → down 1 → up → schema assertions: PASS. Только созданные
+  тестовые контейнеры, сеть и volume удалены; рабочий volume сохранён.
+- `make test` отделён от `make test-race`; `migrate-down` ограничен одним шагом.
+  Добавлены CI-проверки `make help` на Ubuntu/macOS и игнорирования локальных файлов.
+- GitHub API подтвердил защиту `main`: обязательный `foundation`, `strict=true`,
+  `enforce_admins=true`, force push и удаление запрещены.
+- Обновлённый workflow и итоговый check `foundation` ещё ожидают первого прогона.
+  Порядок ручной проверки: [checklist-foundation.md](checklist-foundation.md).

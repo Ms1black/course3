@@ -5,6 +5,7 @@
 Реализован первый foundation-пакет. Это ещё не работающий пользовательский планировщик: авторизация, задачи, AI, планирование и клиенты остаются в backlog. Проверяемый статус: [docs/status.md](docs/status.md).
 
 Ручная приёмка первого задания: [чеклист Y-001](docs/checklist-y-001.md).
+Приёмка foundation-пакета: [чеклист Y-001–Y-006](docs/checklist-foundation.md).
 Правила дальнейшей работы с архитектурой закреплены в [AGENTS.md](AGENTS.md).
 
 ## Локальный запуск
@@ -38,6 +39,8 @@ go vet ./...
 Для запуска API без Docker задать `DATABASE_URL` и выполнить из корня `go -C apps/api build -o ../../.tools/api.exe ./cmd/api`, затем `.tools/api.exe`. Контракт читается из `contracts/openapi.yaml` относительно текущей папки. По умолчанию API слушает `127.0.0.1:8080`.
 
 `make help` показывает команды; в PowerShell без make используйте команды Docker и Go выше.
+`make test` выполняет обычные Go-тесты, `make test-race` — race-проверку
+с C-компилятором (также выполняется в Linux CI).
 
 Миграции:
 

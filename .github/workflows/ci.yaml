@@ -3,7 +3,38 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  layout:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Makefile and ignored local files
+        shell: bash
+        run: |
+          make --version
+          make help
+          for path in .env infrastructure/.env .env.local .tools/probe.txt .cache/probe.txt data/probe.txt backups/probe.txt probe.key probe.pem; do
+            git check-ignore --quiet --no-index "$path"
+          done
+          if git check-ignore --quiet .env.example; then
+            echo '::error::.env.example must be tracked'
+            exit 1
+          fi
+      - name: Reject tracked secrets and local artifacts
+        shell: bash
+        run: |
+          git ls-files -- .env '.env.*' ':(glob)**/.env' ':(glob)**/.env.*' ':(glob)**/*.key' ':(glob)**/*.pem' .tools .cache data backups |
+          while IFS= read -r path; do
+            case "$path" in
+              .env.example|*/.env.example) ;;
+              *) echo "::error::Unexpected tracked local file: $path"; exit 1 ;;
+            esac
+          done
   api:
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,6 +53,7 @@ jobs:
       - run: go build ./cmd/api
         working-directory: apps/api
   contract:
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,11 +62,15 @@ jobs:
           node-version: 22
       - run: npx --yes @redocly/cli@1.27.2 lint contracts/openapi.yaml --extends=minimal
   stack:
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Configure ephemeral test database
-        run: echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+        run: |
+          password=$(openssl rand -hex 24)
+          echo "::add-mask::$password"
+          echo "POSTGRES_PASSWORD=$password" >> "$GITHUB_ENV"
       - run: docker compose -f infrastructure/compose.yaml up -d --build --wait api
       - run: curl --fail http://localhost:8080/healthz && curl --fail http://localhost:8080/readyz
       - name: Check schema isolation and constraints
@@ -44,5 +80,29 @@ jobs:
           docker compose -f infrastructure/compose.yaml stop api
           docker compose -f infrastructure/compose.yaml run --rm migrate down 1
           docker compose -f infrastructure/compose.yaml run --rm migrate up
+          docker compose -f infrastructure/compose.yaml start api
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://localhost:8080/readyz; then
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
       - if: always()
         run: docker compose -f infrastructure/compose.yaml down -v
+  foundation:
+    if: always()
+    needs: [layout, api, contract, stack]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every foundation check
+        env:
+          LAYOUT: ${{ needs.layout.result }}
+          API: ${{ needs.api.result }}
+          CONTRACT: ${{ needs.contract.result }}
+          STACK: ${{ needs.stack.result }}
+        run: |
+          test "$LAYOUT" = success
+          test "$API" = success
+          test "$CONTRACT" = success
+          test "$STACK" = success
