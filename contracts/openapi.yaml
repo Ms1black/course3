@@ -1,0 +1,109 @@
+openapi: 3.0.3
+security: []
+info:
+  title: Y API
+  version: 0.1.0
+  description: Foundation endpoints. Business endpoints will be added with their implementations.
+servers:
+  - url: /
+paths:
+  /healthz:
+    get:
+      operationId: health
+      summary: Process liveness
+      responses:
+        '200':
+          description: Process is alive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /readyz:
+    get:
+      operationId: readiness
+      summary: Database readiness with bounded timeout
+      responses:
+        '200':
+          description: Database is reachable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          $ref: '#/components/responses/Error'
+  /metrics:
+    get:
+      operationId: metrics
+      summary: Local-only counters
+      responses:
+        '200':
+          description: Counters
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [requests, panics]
+                properties:
+                  requests:
+                    type: integer
+                    minimum: 0
+                  panics:
+                    type: integer
+                    minimum: 0
+        '403':
+          $ref: '#/components/responses/Error'
+  /openapi.yaml:
+    get:
+      operationId: contract
+      summary: Local-only OpenAPI document
+      responses:
+        '200':
+          description: Local-only OpenAPI contract
+          content:
+            application/yaml:
+              schema:
+                type: string
+        '403':
+          $ref: '#/components/responses/Error'
+  /swagger/:
+    get:
+      operationId: swagger
+      summary: Local-only Swagger UI
+      responses:
+        '200':
+          description: Local-only Swagger UI (requires internet for pinned UI assets)
+          content:
+            text/html:
+              schema:
+                type: string
+        '403':
+          $ref: '#/components/responses/Error'
+components:
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, ready]
+    Error:
+      type: object
+      required: [code, message, details, request_id]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+          nullable: true
+        request_id:
+          type: string
+  responses:
+    Error:
+      description: Structured API error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

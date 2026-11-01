@@ -1,0 +1,9 @@
+.git
+.env
+**/.env
+.tools
+.cache
+node_modules
+data
+backups
+apps/ios

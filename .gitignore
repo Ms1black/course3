@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+.tools/
+.cache/
+node_modules/
+dist/
+coverage*
+*.test
+*.log
+*.pem
+*.key
+data/
+backups/
+.DS_Store
+.idea/

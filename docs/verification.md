@@ -1,0 +1,50 @@
+# Проверка foundation — 31.10.2026
+
+- Go 1.24.13 установлен локально в игнорируемую `.tools/sdk`.
+- `go test ./...`: PASS (config и HTTP API).
+- `go vet ./...`: PASS.
+- `go build ./cmd/api`: PASS, также CGO-disabled Linux build в Docker.
+- Go-файлы отформатированы `gofmt`.
+- Redocly CLI 1.27.2: контракт валиден; один style warning о trailing slash `/swagger/`, сохранённом согласно ТЗ.
+- `docker compose config --quiet`: PASS.
+- Docker Desktop запущен; `db` и `api` healthy.
+- Начальная миграция: PASS. `down 1` → `up`: PASS на свежесозданной тестовой БД.
+- `apps/api/tests/schema.sql`: PASS, фикстуры откатываются. Проверены составной FK владельца, ограничения оценок, интервалов и approval timestamp.
+- HTTP `GET /healthz`: 200, `{"status":"ok"}`.
+- HTTP `GET /readyz`: 200, `{"status":"ready"}`.
+- HTTP `GET /metrics`: 200, счётчики запросов/паник.
+- HTTP `GET /swagger/`: 200.
+- HTTP tests проверяют запрет служебных маршрутов для удалённого адреса и невозможность обойти его через X-Forwarded-For.
+
+Порт хоста 8080 оказался недоступен для bind; проверка проведена с `API_PORT=18080`. Секрет БД сгенерирован автоматически и хранится только в игнорируемом `infrastructure/.env`. Стек оставлен запущенным на loopback для просмотра.
+
+Не выполнялись: `go test -race` (предусмотрен Linux CI), GitHub Actions/branch protection/private visibility, пользовательские E2E, AI-запрос, iOS/device test, restore drill. Эти проверки не считаются пройденными.
+
+## Рефакторинг архитектуры — 01.11.2026
+
+- Разделены `cmd/api`, `internal/app`, `internal/config`, `internal/health`,
+  `internal/platform/postgres`, `internal/transport/httpapi`.
+- `go test -count=1 ./...`: PASS, включая graceful shutdown активного запроса,
+  принудительное закрытие по таймауту, отмену readiness и безопасный recovery.
+- `go vet ./...`: PASS; `gofmt` применён к изменённым Go-файлам.
+- Windows build и `GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build`: PASS.
+- Собранный Windows API запущен на временном loopback-порту с заведомо
+  недоступной БД: `/healthz` → 200 с `status=ok`, `/readyz` → 503,
+  `/swagger/`, `/openapi.yaml`, `/metrics` → 200. Тестовый процесс остановлен.
+- `go test -race` локально не выполнялся: C-компилятора нет; проверка остаётся
+  в Linux CI. Полный Docker/PostgreSQL-прогон после рефакторинга не выполнялся.
+  Ранее Docker Engine в текущей сессии был недоступен.
+- Бизнес-функции из backlog не добавлялись. Правила их реализации описаны
+  в [architecture.md](architecture.md).
+
+## Подготовка приёмки Y-001 — 01.11.2026
+
+- Архитектурные правила закреплены в корневом `AGENTS.md`; подготовлен
+  [чеклист ручной приёмки](checklist-y-001.md).
+- `git check-ignore -v --no-index`: все девять проверенных путей секретов
+  и локальных артефактов игнорируются. `.env.example` не игнорируется (код 1).
+- Проверка индекса на секретные файлы ничего не вывела, но отслеживаемых файлов
+  пока вообще нет: `git log -1` сообщает об отсутствии коммитов в `main`.
+  Это не подтверждает сохранение или публикацию проекта в Git.
+- GNU Make не найден в PATH; `make help` не проверен. Приватность GitHub
+  и наличие принимаемых исходников на GitHub не проверены. Y-001 не закрыт.

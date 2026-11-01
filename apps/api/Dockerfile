@@ -1,0 +1,14 @@
+FROM golang:1.24-alpine AS build
+WORKDIR /src
+COPY apps/api/go.* ./
+RUN go mod download
+COPY apps/api/ ./
+RUN CGO_ENABLED=0 go build -trimpath -o /out/api ./cmd/api
+FROM alpine:3.21
+RUN apk add --no-cache ca-certificates wget && addgroup -S app && adduser -S app -G app
+WORKDIR /app
+COPY --from=build /out/api ./api
+COPY contracts/ ./contracts/
+USER app
+EXPOSE 8080
+ENTRYPOINT ["./api"]

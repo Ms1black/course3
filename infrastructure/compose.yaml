@@ -1,0 +1,50 @@
+name: y
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-y}
+      POSTGRES_USER: ${POSTGRES_USER:-y}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in infrastructure/.env}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+  migrate:
+    image: migrate/migrate:v4.18.1
+    volumes:
+      - ../apps/api/migrations:/migrations:ro
+    entrypoint: [migrate, -path, /migrations, -database, 'postgres://${POSTGRES_USER:-y}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-y}?sslmode=disable']
+    command: [up]
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    environment:
+      HTTP_ADDR: ':8080'
+      # Docker forwards loopback traffic with a bridge source address.
+      # Safe only while ports remains bound to 127.0.0.1 below.
+      LOCAL_PORT_ONLY: 'true'
+      DATABASE_URL: postgres://${POSTGRES_USER:-y}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-y}?sslmode=disable
+      DB_TIMEOUT: 2s
+      SHUTDOWN_TIMEOUT: 10s
+    ports:
+      - '127.0.0.1:${API_PORT:-8080}:8080'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:8080/readyz']
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    restart: unless-stopped
+volumes:
+  database:
