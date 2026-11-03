@@ -14,3 +14,7 @@ data/
 backups/
 .DS_Store
 .idea/
+
+# Default output of go build ./cmd/api
+/apps/api/api
+/apps/api/api.exe

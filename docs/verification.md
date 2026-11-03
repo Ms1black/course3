@@ -48,3 +48,55 @@
   Это не подтверждает сохранение или публикацию проекта в Git.
 - GNU Make не найден в PATH; `make help` не проверен. Приватность GitHub
   и наличие принимаемых исходников на GitHub не проверены. Y-001 не закрыт.
+
+## Приёмка Y-001–Y-006 — 01.11.2026
+
+- Состояние изменилось после подготовки первоначального чеклиста: локальный
+  коммит `4eac377` опубликован в `main`; GitHub API подтвердил `private=true`
+  и совпадение SHA удалённой ветки. Предыдущий workflow:
+  [41310103044](https://github.com/Ms1black/course3/actions/runs/41310103044) — success.
+- Локально повторены `go test -count=1 ./...`, `go vet ./...`, build и проверка
+  gofmt: PASS. Docker API пересобран; `db` и `api` healthy, `migrate` exit 0.
+- `/healthz`, `/readyz`, `/swagger/`, `/openapi.yaml`, `/metrics`: HTTP 200;
+  у ответов есть `X-Request-ID`.
+- На отдельном проекте `y-foundation-054f388b61` проверены пустая БД → up →
+  schema assertions → down 1 → up → schema assertions: PASS. Только созданные
+  тестовые контейнеры, сеть и volume удалены; рабочий volume сохранён.
+- `make test` отделён от `make test-race`; `migrate-down` ограничен одним шагом.
+  Добавлены CI-проверки `make help` на Ubuntu/macOS и игнорирования локальных файлов.
+- GitHub API подтвердил защиту `main`: обязательный `foundation`, `strict=true`,
+  `enforce_admins=true`, force push и удаление запрещены.
+- Обновлённый workflow прошёл на push:
+  [41314456648](https://github.com/Ms1black/course3/actions/runs/41314456648),
+  и на pull request:
+  [41315382786](https://github.com/Ms1black/course3/actions/runs/41315382786).
+  Все jobs success: `layout (ubuntu-latest)`, `layout (macos-latest)`, `api`
+  (включая race), `contract`, `stack`, `foundation`.
+- [PR #1](https://github.com/Ms1black/course3/pull/1) готов к рассмотрению;
+  GitHub сообщил `mergeable=true`, `mergeable_state=clean` после успешных checks.
+  Обязательность check подтверждена настройками защиты; намеренно неуспешный PR
+  для отрицательной проверки не создавался.
+- Y-001–Y-006 отмечены `DONE`; задачи начиная с Y-007 остаются в backlog.
+  Порядок ручной проверки: [checklist-foundation.md](checklist-foundation.md).
+
+## Ревью и интеграция — 03.11.2026
+
+- `git fetch --all --prune` выполнен; обнаружены `main` (`4eac377`) и
+  `foundation/y-001-y-006` (`86f6bbf`). Рассмотрены оба коммита foundation,
+  исходники Go, начальная миграция, SQL-проверки, Compose и критерии backlog.
+- Блокирующих замечаний к изменениям foundation нет. CI агрегирует результаты
+  всех jobs через `foundation`; пароль одноразовой БД маскируется; после
+  rollback/reapply проверяется readiness. Makefile ограничивает откат одним шагом.
+- Исправлен пропуск в `.gitignore`: стандартные результаты `go build ./cmd/api`
+  (`apps/api/api`, `apps/api/api.exe`) теперь исключены из Git.
+- На macOS: `go test ./...`, `go vet ./...`, `go build ./cmd/api`,
+  `make help`, `gofmt -l apps/api`, `git diff --check`: PASS.
+- Индекс проверен на `.env`, ключи и локальные каталоги: найден только
+  допустимый `.env.example`. Содержимое секретов не выводилось.
+- GitHub API повторно подтвердил `private=true`, обязательный `foundation`,
+  strict/enforce_admins и запрет force push/удаления. Все checks для `86f6bbf`
+  успешны, включая Linux race, contract и stack.
+- Локально Docker daemon не запущен; PostgreSQL-интеграция, Redocly и Linux
+  race повторно локально не выполнялись. Их результаты взяты из GitHub CI.
+- Y-007–Y-024, Y-026 не реализованы; Y-025 и Y-027 частичны. Наличие таблиц
+  не означает готовность бизнес-сценариев, tenant-scoped HTTP или optimistic locking.
