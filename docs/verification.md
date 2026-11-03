@@ -78,3 +78,25 @@
   для отрицательной проверки не создавался.
 - Y-001–Y-006 отмечены `DONE`; задачи начиная с Y-007 остаются в backlog.
   Порядок ручной проверки: [checklist-foundation.md](checklist-foundation.md).
+
+## Ревью и интеграция — 03.11.2026
+
+- `git fetch --all --prune` выполнен; обнаружены `main` (`4eac377`) и
+  `foundation/y-001-y-006` (`86f6bbf`). Рассмотрены оба коммита foundation,
+  исходники Go, начальная миграция, SQL-проверки, Compose и критерии backlog.
+- Блокирующих замечаний к изменениям foundation нет. CI агрегирует результаты
+  всех jobs через `foundation`; пароль одноразовой БД маскируется; после
+  rollback/reapply проверяется readiness. Makefile ограничивает откат одним шагом.
+- Исправлен пропуск в `.gitignore`: стандартные результаты `go build ./cmd/api`
+  (`apps/api/api`, `apps/api/api.exe`) теперь исключены из Git.
+- На macOS: `go test ./...`, `go vet ./...`, `go build ./cmd/api`,
+  `make help`, `gofmt -l apps/api`, `git diff --check`: PASS.
+- Индекс проверен на `.env`, ключи и локальные каталоги: найден только
+  допустимый `.env.example`. Содержимое секретов не выводилось.
+- GitHub API повторно подтвердил `private=true`, обязательный `foundation`,
+  strict/enforce_admins и запрет force push/удаления. Все checks для `86f6bbf`
+  успешны, включая Linux race, contract и stack.
+- Локально Docker daemon не запущен; PostgreSQL-интеграция, Redocly и Linux
+  race повторно локально не выполнялись. Их результаты взяты из GitHub CI.
+- Y-007–Y-024, Y-026 не реализованы; Y-025 и Y-027 частичны. Наличие таблиц
+  не означает готовность бизнес-сценариев, tenant-scoped HTTP или optimistic locking.
