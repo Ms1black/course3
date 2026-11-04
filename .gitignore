@@ -18,3 +18,7 @@ backups/
 # Default output of go build ./cmd/api
 /apps/api/api
 /apps/api/api.exe
+
+# Swift package build products
+.build/
+.swiftpm/

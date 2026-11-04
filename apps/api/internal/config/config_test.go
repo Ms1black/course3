@@ -39,3 +39,17 @@ func TestAdapterConfig(t *testing.T) {
 		t.Fatal("accepted invalid access flag")
 	}
 }
+
+func TestIdentityConfigValidation(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://localhost/y")
+	for _, tc := range []struct{ key, value string }{
+		{"WEB_ORIGIN", "http://localhost"}, {"WEB_ORIGIN", "https://user:pass@localhost"}, {"MAX_UPLOAD_BYTES", "0"}, {"MAX_UPLOAD_BYTES", "52428801"}, {"SESSION_TTL", "0s"}, {"REQUEST_TIMEOUT", "2h"}, {"TLS_CERT_FILE", "cert.pem"},
+	} {
+		t.Run(tc.key+tc.value, func(t *testing.T) {
+			t.Setenv(tc.key, tc.value)
+			if _, e := Load(); e == nil {
+				t.Fatal("invalid setting accepted")
+			}
+		})
+	}
+}

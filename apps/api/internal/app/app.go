@@ -3,6 +3,12 @@ package app
 
 import (
 	"context"
+	"course3/apps/api/internal/auth"
+	authpg "course3/apps/api/internal/auth/postgres"
+	"course3/apps/api/internal/documents"
+	"course3/apps/api/internal/documents/local"
+	docpg "course3/apps/api/internal/documents/postgres"
+	"crypto/tls"
 	"errors"
 	"log/slog"
 	"net"
@@ -27,8 +33,16 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	}
 	defer pool.Close()
 
+	files, err := local.New(cfg.FilesDir)
+	if err != nil {
+		return err
+	}
+	defer files.Close()
 	handler := httpapi.New(health.New(pool, cfg.DBTimeout), logger, spec, httpapi.Options{
 		LocalPortOnly: cfg.LocalPortOnly,
+		Identity:      auth.New(authpg.New(pool), cfg.SessionTTL),
+		Documents:     documents.New(docpg.New(pool), files, cfg.MaxUploadBytes),
+		WebOrigin:     cfg.WebOrigin, MaxUploadBytes: cfg.MaxUploadBytes, RequestTimeout: cfg.RequestTimeout,
 	})
 	server := &http.Server{
 		Addr: cfg.HTTPAddr, Handler: handler,
@@ -41,6 +55,14 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.HTTPAddr)
 	if err != nil {
 		return errors.New("HTTP listener unavailable")
+	}
+	if cfg.TLSCert != "" {
+		cert, e := tls.LoadX509KeyPair(cfg.TLSCert, cfg.TLSKey)
+		if e != nil {
+			listener.Close()
+			return errors.New("TLS configuration unavailable")
+		}
+		listener = tls.NewListener(listener, &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert}})
 	}
 	logger.Info("HTTP server started", "address", listener.Addr().String())
 	return serve(ctx, server, listener, cfg.ShutdownTimeout)

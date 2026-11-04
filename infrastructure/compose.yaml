@@ -33,8 +33,12 @@ services:
       # Safe only while ports remains bound to 127.0.0.1 below.
       LOCAL_PORT_ONLY: 'true'
       DATABASE_URL: postgres://${POSTGRES_USER:-y}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-y}?sslmode=disable
+      FILES_DIR: /data/documents
+      WEB_ORIGIN: ${WEB_ORIGIN:-https://localhost:8443}
       DB_TIMEOUT: 2s
       SHUTDOWN_TIMEOUT: 10s
+    volumes:
+      - documents:/data/documents
     ports:
       - '127.0.0.1:${API_PORT:-8080}:8080'
     depends_on:
@@ -48,3 +52,4 @@ services:
     restart: unless-stopped
 volumes:
   database:
+  documents:
