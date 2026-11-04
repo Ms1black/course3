@@ -74,7 +74,7 @@ docker compose -f infrastructure/compose.yaml run --rm migrate down 1
 успеха всех foundation jobs. Защита требует актуальности ветки, действует
 на администратора и запрещает force push и удаление ветки.
 
-Следующий пакет: атомарный owner bootstrap с Argon2id, сессии/CSRF и tenant-scoped CRUD. Для полного приёмочного прогона также нужны доступ к облачному AI, Mac/Xcode и iPhone iOS 18+. Ни mock AI, ни исходники SwiftUI не заменяют проверку на устройстве.
+Следующий пакет: tenant-scoped CRUD задач (Y-010), доступность и work logs. Для полного приёмочного прогона также нужны доступ к облачному AI, Mac/Xcode и iPhone iOS 18+. Ни mock AI, ни исходники SwiftUI не заменяют проверку на устройстве.
 
 ## Identity и файлы
 

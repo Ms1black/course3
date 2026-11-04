@@ -119,3 +119,15 @@
   загрузку PDF, запрет traversal/чужого владельца и ограничение размера.
 - Docker локально не запущен. CI stack проверит сборку, volume и up/down/up.
   iPhone, доверенный LAN TLS и полноценный iOS UI этим пакетом не проверяются.
+
+### Подтверждённая приёмка пакета
+
+GitHub checks для `832bcdb` в [PR #2](https://github.com/Ms1black/course3/pull/2)
+прошли и на push, и на pull_request: `api` (Linux race/vet/build/format),
+`identity-integration` (реальная PostgreSQL и HTTP), `native-keychain`
+(реальное сохранение, замена и удаление в macOS Keychain), `contract`, `stack`
+(Docker, миграции up/down/up, readiness), обе `layout` и итоговый `foundation`.
+Локальное отсутствие PostgreSQL/XCTest компенсировано этими внешними проверками.
+Y-007–Y-009 отмечены DONE по их критериям приёмки; iPhone device test не заявляется.
+Индекс отдельно проверен: из секретных/локальных шаблонов отслеживается только
+допустимый `.env.example`; бинарники и Swift `.build` не добавлены.

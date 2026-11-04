@@ -2,8 +2,8 @@
 
 Актуально на 04.11.2026. Foundation Y-001–Y-006 готов. Реализован пакет
 Y-007–Y-009: атомарный owner bootstrap, Argon2id, web/native сессии, CSRF,
-ротация/отзыв токенов, приватный приём PDF и согласие на AI. Готовность пакета
-пока ожидает новых обязательных PostgreSQL и Keychain проверок CI.
+ротация/отзыв токенов, приватный приём PDF и согласие на AI. Пакет Y-007–Y-009 прошёл обязательные PostgreSQL и Keychain проверки CI
+в [PR #2](https://github.com/Ms1black/course3/pull/2).
 
 Схема БД сама по себе не означает готовность CRUD задач, PDF extraction, AI,
 планировщика или клиентов. HTTP загрузка требует уже существующей задачи;
@@ -24,9 +24,9 @@ HTTP-адаптер, сервис готовности и PostgreSQL-инфра�
 | Y-004 | **DONE**: Go API, config, graceful shutdown, liveness/readiness | go test, vet, build успешны; healthz/readyz HTTP 200; отказ и таймаут БД покрыты unit tests |
 | Y-005 | **DONE**: контракт реализованных маршрутов, Swagger, единые ошибки | Redocly lint: 0 ошибок, 1 style warning про `/swagger/`; доступ по HTTP проверен. Контракт business endpoints добавляется с реализацией |
 | Y-006 | **DONE**: CI test/vet/race/format/build, contract lint, stack и migration up/down; main защищён обязательным `foundation`, включая администратора | Push и PR workflow успешны: [прогон PR](https://github.com/Ms1black/course3/actions/runs/41315382786). Ветка должна быть актуальна; force push и удаление запрещены |
-| Y-007 | IN_PROGRESS: транзакционный bootstrap, UUID, Argon2id, лимит попыток | Новая PostgreSQL-проверка конкурентного setup в CI |
-| Y-008 | IN_PROGRESS: cookie/Bearer, CSRF, guard, TTL, ротация, logout, Keychain package | PostgreSQL-интеграция и Keychain тест на macOS CI; полный iOS/device test отдельно Y-021 |
-| Y-009 | IN_PROGRESS: лимит PDF, сигнатура, UUID storage, ACL, согласие/отзыв | PostgreSQL/HTTP интеграция в CI; извлечение текста отдельно Y-013 |
+| Y-007 | **DONE**: транзакционный bootstrap, UUID, Argon2id, лимит попыток | Конкурентный setup проверен на PostgreSQL: один успех, один отказ |
+| Y-008 | **DONE**: cookie/Bearer, CSRF, guard, TTL, ротация, logout, Keychain package | PostgreSQL-интеграция и Keychain тест на macOS CI прошли; полный iOS/device test отдельно Y-021 |
+| Y-009 | **DONE**: лимит PDF, сигнатура, UUID storage, ACL, согласие/отзыв | PostgreSQL/HTTP интеграция прошла; извлечение текста отдельно Y-013 |
 | Y-010–Y-024 | Не реализованы | Task core → AI → planner → web/iOS → E2E |
 | Y-025 | Request ID, таймауты, приватные логи, счётчики | Полные error/latency metrics и проверка всех будущих модулей |
 | Y-026 | Не реализована | Бэкапы БД+файлов и реальный restore drill |
