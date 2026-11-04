@@ -90,9 +90,41 @@ jobs:
           exit 1
       - if: always()
         run: docker compose -f infrastructure/compose.yaml down -v
+  identity-integration:
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: y
+          POSTGRES_DB: y_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U y -d y_test"
+          --health-interval 5s --health-timeout 3s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+      - run: go test -race -count=1 ./tests
+        working-directory: apps/api
+        env:
+          TEST_DATABASE_URL: postgres://y@127.0.0.1:5432/y_test?sslmode=disable
+  native-keychain:
+    timeout-minutes: 10
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+        working-directory: apps/ios/SessionKit
   foundation:
     if: always()
-    needs: [layout, api, contract, stack]
+    needs: [layout, api, contract, stack, identity-integration, native-keychain]
     runs-on: ubuntu-latest
     steps:
       - name: Require every foundation check
@@ -101,8 +133,12 @@ jobs:
           API: ${{ needs.api.result }}
           CONTRACT: ${{ needs.contract.result }}
           STACK: ${{ needs.stack.result }}
+          KEYCHAIN: ${{ needs.native-keychain.result }}
+          IDENTITY: ${{ needs.identity-integration.result }}
         run: |
           test "$LAYOUT" = success
           test "$API" = success
           test "$CONTRACT" = success
           test "$STACK" = success
+          test "$IDENTITY" = success
+          test "$KEYCHAIN" = success

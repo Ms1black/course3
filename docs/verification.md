@@ -100,3 +100,22 @@
   race повторно локально не выполнялись. Их результаты взяты из GitHub CI.
 - Y-007–Y-024, Y-026 не реализованы; Y-025 и Y-027 частичны. Наличие таблиц
   не означает готовность бизнес-сценариев, tenant-scoped HTTP или optimistic locking.
+
+## Y-007–Y-009 — 04.11.2026
+
+- Реализованы сервисы auth/documents, PostgreSQL-адаптеры, приватный файловый
+  адаптер, HTTP DTO/guards и миграция 2; обновлены OpenAPI, архитектура и AGENTS.
+- Локально `go test ./...`, `go vet ./...`, `go build ./cmd/api`: PASS.
+  Тест PostgreSQL пропущен без `TEST_DATABASE_URL`; он не считается пройденным.
+- Unit tests: пароль Argon2id, повторный setup, неверный пароль, тип сессии,
+  expiry, refresh/revoke, rate limit, cookie attributes, CSRF/Origin,
+  запрет подмены user_id, TLS/forwarded headers, приватность логов,
+  PDF-сигнатура/размер/имя, ACL, откат файла при ошибке метаданных, consent.
+- Redocly 1.27.2: PASS, прежнее style warning `/swagger/`.
+- SessionKit компилируется локально, но `swift test` не выполнен до конца:
+  локальный SDK не содержит XCTest. Добавлен обязательный macOS CI job.
+- Новый PostgreSQL CI job создаёт отдельную схему и проверяет конкурентный
+  bootstrap, реальные HTTP setup/login/me, смену/отзыв токенов, consent,
+  загрузку PDF, запрет traversal/чужого владельца и ограничение размера.
+- Docker локально не запущен. CI stack проверит сборку, volume и up/down/up.
+  iPhone, доверенный LAN TLS и полноценный iOS UI этим пакетом не проверяются.

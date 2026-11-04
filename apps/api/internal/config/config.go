@@ -2,16 +2,21 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"time"
 )
 
 type Config struct {
-	HTTPAddr, DatabaseURL      string
-	DBTimeout, ShutdownTimeout time.Duration
-	OpenAPIPath                string
-	LocalPortOnly              bool
+	HTTPAddr, DatabaseURL                string
+	DBTimeout, ShutdownTimeout           time.Duration
+	OpenAPIPath                          string
+	LocalPortOnly                        bool
+	FilesDir, WebOrigin, TLSCert, TLSKey string
+	MaxUploadBytes                       int64
+	SessionTTL, RequestTimeout           time.Duration
 }
 
 func Load() (Config, error) {
@@ -47,6 +52,49 @@ func Load() (Config, error) {
 			return c, fmt.Errorf("%s must be a positive duration up to 1m", key)
 		}
 		*target = d
+	}
+	c.FilesDir = os.Getenv("FILES_DIR")
+	if c.FilesDir == "" {
+		c.FilesDir = "data/documents"
+	}
+	var err error
+	c.FilesDir, err = filepath.Abs(c.FilesDir)
+	if err != nil {
+		return c, fmt.Errorf("invalid FILES_DIR")
+	}
+	c.WebOrigin = os.Getenv("WEB_ORIGIN")
+	if c.WebOrigin == "" {
+		c.WebOrigin = "https://localhost:8443"
+	}
+	origin, e := url.Parse(c.WebOrigin)
+	if e != nil || origin.Scheme != "https" || origin.Host == "" || origin.Path != "" || origin.RawQuery != "" || origin.Fragment != "" || origin.User != nil {
+		return c, fmt.Errorf("WEB_ORIGIN must be an HTTPS origin")
+	}
+	c.TLSCert = os.Getenv("TLS_CERT_FILE")
+	c.TLSKey = os.Getenv("TLS_KEY_FILE")
+	if (c.TLSCert == "") != (c.TLSKey == "") {
+		return c, fmt.Errorf("TLS certificate and key must be configured together")
+	}
+	c.MaxUploadBytes = 10 << 20
+	if v := os.Getenv("MAX_UPLOAD_BYTES"); v != "" {
+		c.MaxUploadBytes, e = strconv.ParseInt(v, 10, 64)
+		if e != nil || c.MaxUploadBytes < 1 || c.MaxUploadBytes > 50<<20 {
+			return c, fmt.Errorf("MAX_UPLOAD_BYTES must be 1..52428800")
+		}
+	}
+	c.RequestTimeout = 15 * time.Second
+	if v := os.Getenv("REQUEST_TIMEOUT"); v != "" {
+		c.RequestTimeout, e = time.ParseDuration(v)
+		if e != nil || c.RequestTimeout < time.Second || c.RequestTimeout > time.Minute {
+			return c, fmt.Errorf("REQUEST_TIMEOUT must be 1s..1m")
+		}
+	}
+	c.SessionTTL = 24 * time.Hour
+	if v := os.Getenv("SESSION_TTL"); v != "" {
+		c.SessionTTL, e = time.ParseDuration(v)
+		if e != nil || c.SessionTTL < time.Minute || c.SessionTTL > 30*24*time.Hour {
+			return c, fmt.Errorf("SESSION_TTL must be 1m..720h")
+		}
 	}
 	return c, nil
 }
