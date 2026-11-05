@@ -2,8 +2,8 @@ openapi: 3.0.3
 security: []
 info:
   title: Y API
-  version: 0.2.0
-  description: Foundation, owner setup, web/native sessions, private PDF files and revocable AI consent. Task creation and PDF extraction are not implemented.
+  version: 0.3.0
+  description: Foundation, owner setup, web/native sessions, private PDF files and revocable AI consent. Includes versioned task/subtask CRUD. PDF extraction is not implemented.
 servers:
   - url: /
 paths:
@@ -377,6 +377,445 @@ paths:
           $ref: '#/components/responses/Error'
         '500':
           $ref: '#/components/responses/Error'
+  "/v1/tasks":
+    post:
+      operationId: createTask
+      summary: Create an owned task in todo state
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Task"
+          headers:
+            ETag:
+              description: Quoted parent task version
+              schema:
+                type: string
+        '401':
+          "$ref": "#/components/responses/Error"
+        '403':
+          "$ref": "#/components/responses/Error"
+        '404':
+          "$ref": "#/components/responses/Error"
+        '409':
+          "$ref": "#/components/responses/Error"
+        '422':
+          "$ref": "#/components/responses/Error"
+        '500':
+          "$ref": "#/components/responses/Error"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/TaskCreate"
+    get:
+      operationId: listTasks
+      summary: List active owned tasks, newest first
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TaskList"
+        '401':
+          "$ref": "#/components/responses/Error"
+        '403':
+          "$ref": "#/components/responses/Error"
+        '404':
+          "$ref": "#/components/responses/Error"
+        '409':
+          "$ref": "#/components/responses/Error"
+        '422':
+          "$ref": "#/components/responses/Error"
+        '500':
+          "$ref": "#/components/responses/Error"
+      parameters:
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - todo
+          - active
+          - done
+          - cancelled
+      - name: category
+        in: query
+        schema:
+          type: string
+          maxLength: 100
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+          default: 0
+  "/v1/tasks/{task}":
+    get:
+      operationId: getTask
+      summary: Read task and active subtasks
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Task"
+          headers:
+            ETag:
+              description: Quoted parent task version
+              schema:
+                type: string
+        '401':
+          "$ref": "#/components/responses/Error"
+        '403':
+          "$ref": "#/components/responses/Error"
+        '404':
+          "$ref": "#/components/responses/Error"
+        '409':
+          "$ref": "#/components/responses/Error"
+        '422':
+          "$ref": "#/components/responses/Error"
+        '500':
+          "$ref": "#/components/responses/Error"
+      parameters:
+      - name: task
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: updateTask
+      summary: Update task fields and increment its version
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Task"
+          headers:
+            ETag:
+              description: Quoted parent task version
+              schema:
+                type: string
+        '401':
+          "$ref": "#/components/responses/Error"
+        '403':
+          "$ref": "#/components/responses/Error"
+        '404':
+          "$ref": "#/components/responses/Error"
+        '409':
+          "$ref": "#/components/responses/Error"
+        '422':
+          "$ref": "#/components/responses/Error"
+        '500':
+          "$ref": "#/components/responses/Error"
+      parameters:
+      - name: task
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: If-Match
+        in: header
+        required: true
+        description: Quoted parent task version from ETag, e.g. "3". A stale version
+          returns 409; missing or malformed returns 422.
+        schema:
+          type: string
+          pattern: ^"[1-9][0-9]*"$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/TaskPatch"
+    delete:
+      operationId: deleteTask
+      summary: Archive task; preserve history and hide its documents
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: Success
+        '401':
+          "$ref": "#/components/responses/Error"
+        '403':
+          "$ref": "#/components/responses/Error"
+        '404':
+          "$ref": "#/components/responses/Error"
+        '409':
+          "$ref": "#/components/responses/Error"
+        '422':
+          "$ref": "#/components/responses/Error"
+        '500':
+          "$ref": "#/components/responses/Error"
+      parameters:
+      - name: task
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: If-Match
+        in: header
+        required: true
+        description: Quoted parent task version from ETag, e.g. "3". A stale version
+          returns 409; missing or malformed returns 422.
+        schema:
+          type: string
+          pattern: ^"[1-9][0-9]*"$
+  "/v1/tasks/{task}/subtasks":
+    get:
+      operationId: listSubtasks
+      summary: Read active subtasks ordered by position and ID
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SubtaskList"
+          headers:
+            ETag:
+              description: Quoted parent task version
+              schema:
+                type: string
+        '401':
+          "$ref": "#/components/responses/Error"
+        '403':
+          "$ref": "#/components/responses/Error"
+        '404':
+          "$ref": "#/components/responses/Error"
+        '409':
+          "$ref": "#/components/responses/Error"
+        '422':
+          "$ref": "#/components/responses/Error"
+        '500':
+          "$ref": "#/components/responses/Error"
+      parameters:
+      - name: task
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: createSubtask
+      summary: Add a subtask and increment parent task version
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Task"
+          headers:
+            ETag:
+              description: Quoted parent task version
+              schema:
+                type: string
+        '401':
+          "$ref": "#/components/responses/Error"
+        '403':
+          "$ref": "#/components/responses/Error"
+        '404':
+          "$ref": "#/components/responses/Error"
+        '409':
+          "$ref": "#/components/responses/Error"
+        '422':
+          "$ref": "#/components/responses/Error"
+        '500':
+          "$ref": "#/components/responses/Error"
+      parameters:
+      - name: task
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: If-Match
+        in: header
+        required: true
+        description: Quoted parent task version from ETag, e.g. "3". A stale version
+          returns 409; missing or malformed returns 422.
+        schema:
+          type: string
+          pattern: ^"[1-9][0-9]*"$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/SubtaskCreate"
+  "/v1/subtasks/{subtask}":
+    get:
+      operationId: getSubtask
+      summary: Read subtask and parent revision
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SubtaskResponse"
+          headers:
+            ETag:
+              description: Quoted parent task version
+              schema:
+                type: string
+        '401':
+          "$ref": "#/components/responses/Error"
+        '403':
+          "$ref": "#/components/responses/Error"
+        '404':
+          "$ref": "#/components/responses/Error"
+        '409':
+          "$ref": "#/components/responses/Error"
+        '422':
+          "$ref": "#/components/responses/Error"
+        '500':
+          "$ref": "#/components/responses/Error"
+      parameters:
+      - name: subtask
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: updateSubtask
+      summary: Update subtask and increment parent task version
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Task"
+          headers:
+            ETag:
+              description: Quoted parent task version
+              schema:
+                type: string
+        '401':
+          "$ref": "#/components/responses/Error"
+        '403':
+          "$ref": "#/components/responses/Error"
+        '404':
+          "$ref": "#/components/responses/Error"
+        '409':
+          "$ref": "#/components/responses/Error"
+        '422':
+          "$ref": "#/components/responses/Error"
+        '500':
+          "$ref": "#/components/responses/Error"
+      parameters:
+      - name: subtask
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: If-Match
+        in: header
+        required: true
+        description: Quoted parent task version from ETag, e.g. "3". A stale version
+          returns 409; missing or malformed returns 422.
+        schema:
+          type: string
+          pattern: ^"[1-9][0-9]*"$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/SubtaskPatch"
+    delete:
+      operationId: deleteSubtask
+      summary: Archive subtask and remove its active dependency edges; preserve history
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Task"
+          headers:
+            ETag:
+              description: Quoted parent task version
+              schema:
+                type: string
+        '401':
+          "$ref": "#/components/responses/Error"
+        '403':
+          "$ref": "#/components/responses/Error"
+        '404':
+          "$ref": "#/components/responses/Error"
+        '409':
+          "$ref": "#/components/responses/Error"
+        '422':
+          "$ref": "#/components/responses/Error"
+        '500':
+          "$ref": "#/components/responses/Error"
+      parameters:
+      - name: subtask
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: If-Match
+        in: header
+        required: true
+        description: Quoted parent task version from ETag, e.g. "3". A stale version
+          returns 409; missing or malformed returns 422.
+        schema:
+          type: string
+          pattern: ^"[1-9][0-9]*"$
 components:
   securitySchemes:
     bearerAuth:
@@ -389,6 +828,296 @@ components:
       name: __Host-y_session
       description: Secure HttpOnly SameSite=Strict cookie. Mutations require configured Origin and X-CSRF-Token from login or me.
   schemas:
+    TaskCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 500
+        description:
+          type: string
+          maxLength: 10000
+        category:
+          type: string
+          maxLength: 100
+        priority:
+          type: integer
+          minimum: 0
+          maximum: 5
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+    TaskPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 500
+        description:
+          type: string
+          maxLength: 10000
+        category:
+          type: string
+          maxLength: 100
+        priority:
+          type: integer
+          minimum: 0
+          maximum: 5
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          type: string
+          enum:
+          - todo
+          - active
+          - done
+          - cancelled
+      description: Omitted fields remain unchanged. due_at=null clears the deadline. Other
+        nulls are rejected. done requires every active subtask to be done or cancelled.
+    SubtaskCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - title
+      - estimated_minutes
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 500
+        estimated_minutes:
+          type: integer
+          minimum: 5
+          maximum: 525600
+        splittable:
+          type: boolean
+          default: true
+        position:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        prerequisite_ids:
+          type: array
+          uniqueItems: true
+          maxItems: 200
+          items:
+            type: string
+            format: uuid
+          description: Active subtasks of this task only. Duplicates, self-dependencies
+            and cycles are rejected.
+    SubtaskPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 500
+        estimated_minutes:
+          type: integer
+          minimum: 5
+          maximum: 525600
+        splittable:
+          type: boolean
+          default: true
+        position:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        prerequisite_ids:
+          type: array
+          uniqueItems: true
+          maxItems: 200
+          items:
+            type: string
+            format: uuid
+          description: Active subtasks of this task only. Duplicates, self-dependencies
+            and cycles are rejected.
+        status:
+          type: string
+          enum:
+          - todo
+          - active
+          - done
+          - cancelled
+        remaining_minutes:
+          type: integer
+          minimum: 0
+          maximum: 525600
+      description: done sets remaining_minutes to zero. Active/done work requires all
+        prerequisites to be done. Reopen a done/cancelled parent before changing subtasks.
+    TaskSummary:
+      type: object
+      required:
+      - title
+      - description
+      - category
+      - priority
+      - due_at
+      - id
+      - status
+      - version
+      - created_at
+      - updated_at
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 500
+        description:
+          type: string
+          maxLength: 10000
+        category:
+          type: string
+          maxLength: 100
+        priority:
+          type: integer
+          minimum: 0
+          maximum: 5
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - todo
+          - active
+          - done
+          - cancelled
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    Subtask:
+      type: object
+      required:
+      - title
+      - estimated_minutes
+      - splittable
+      - position
+      - prerequisite_ids
+      - id
+      - status
+      - remaining_minutes
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 500
+        estimated_minutes:
+          type: integer
+          minimum: 5
+          maximum: 525600
+        splittable:
+          type: boolean
+          default: true
+        position:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        prerequisite_ids:
+          type: array
+          uniqueItems: true
+          maxItems: 200
+          items:
+            type: string
+            format: uuid
+          description: Active subtasks of this task only. Duplicates, self-dependencies
+            and cycles are rejected.
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - todo
+          - active
+          - done
+          - cancelled
+        remaining_minutes:
+          type: integer
+          minimum: 0
+          maximum: 525600
+    Task:
+      allOf:
+      - "$ref": "#/components/schemas/TaskSummary"
+      - type: object
+        required:
+        - subtasks
+        properties:
+          subtasks:
+            type: array
+            maxItems: 200
+            items:
+              "$ref": "#/components/schemas/Subtask"
+    TaskList:
+      type: object
+      required:
+      - items
+      - limit
+      - offset
+      properties:
+        items:
+          type: array
+          items:
+            "$ref": "#/components/schemas/TaskSummary"
+        limit:
+          type: integer
+        offset:
+          type: integer
+    SubtaskList:
+      type: object
+      required:
+      - items
+      - task_id
+      - task_version
+      properties:
+        items:
+          type: array
+          items:
+            "$ref": "#/components/schemas/Subtask"
+        task_id:
+          type: string
+          format: uuid
+        task_version:
+          type: integer
+          format: int64
+    SubtaskResponse:
+      type: object
+      required:
+      - subtask
+      - task_id
+      - task_version
+      properties:
+        subtask:
+          "$ref": "#/components/schemas/Subtask"
+        task_id:
+          type: string
+          format: uuid
+        task_version:
+          type: integer
+          format: int64
     Credentials:
       type: object
       additionalProperties: false

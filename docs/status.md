@@ -1,13 +1,14 @@
 # Проверяемый статус
 
-Актуально на 04.11.2026. Foundation Y-001–Y-006 готов. Реализован пакет
+Актуально на 05.11.2026. Foundation Y-001–Y-006 готов. Реализован пакет
 Y-007–Y-009: атомарный owner bootstrap, Argon2id, web/native сессии, CSRF,
 ротация/отзыв токенов, приватный приём PDF и согласие на AI. Пакет Y-007–Y-009 прошёл обязательные PostgreSQL и Keychain проверки CI
 в [PR #2](https://github.com/Ms1black/course3/pull/2).
 
-Схема БД сама по себе не означает готовность CRUD задач, PDF extraction, AI,
-планировщика или клиентов. HTTP загрузка требует уже существующей задачи;
-API создания задач будет в Y-010. SessionKit — модуль Keychain, не iOS-приложение.
+Реализован task core Y-010: CRUD задач/подзадач, категории, дедлайны, версии,
+архивирование и граф без циклов. Новый PostgreSQL/HTTP прогон ожидает CI.
+HTTP загрузка PDF теперь связана с API создания задач. PDF extraction, AI,
+планировщик и полноценные клиенты ещё не реализованы. SessionKit — модуль Keychain, не iOS-приложение.
 Доверие TLS на реальном iPhone и device E2E остаются внешними проверками Y-021/Y-023.
 
 01.11.2026: foundation-код разделён на сборку приложения, конфигурацию,
@@ -27,9 +28,10 @@ HTTP-адаптер, сервис готовности и PostgreSQL-инфра�
 | Y-007 | **DONE**: транзакционный bootstrap, UUID, Argon2id, лимит попыток | Конкурентный setup проверен на PostgreSQL: один успех, один отказ |
 | Y-008 | **DONE**: cookie/Bearer, CSRF, guard, TTL, ротация, logout, Keychain package | PostgreSQL-интеграция и Keychain тест на macOS CI прошли; полный iOS/device test отдельно Y-021 |
 | Y-009 | **DONE**: лимит PDF, сигнатура, UUID storage, ACL, согласие/отзыв | PostgreSQL/HTTP интеграция прошла; извлечение текста отдельно Y-013 |
-| Y-010–Y-024 | Не реализованы | Task core → AI → planner → web/iOS → E2E |
+| Y-010 | IN_PROGRESS: CRUD задач/подзадач, If-Match/409, архивирование, зависимости | Прогон новой PostgreSQL/HTTP интеграции в CI |
+| Y-011–Y-024 | Не реализованы | Availability/work logs → AI → planner → web/iOS → E2E |
 | Y-025 | Request ID, таймауты, приватные логи, счётчики | Полные error/latency metrics и проверка всех будущих модулей |
 | Y-026 | Не реализована | Бэкапы БД+файлов и реальный restore drill |
 | Y-027 | Начальная CI и инструкции | Final CI, security gate, реальный device test |
 
-Схема сохраняет исторические ссылки: удаление задач с work logs или schedule blocks требует будущей политики архивирования, а не каскадного уничтожения истории. Проверка tenant scoping HTTP и optimistic locking относится к следующему пакету. Сама схема не является реализацией этих возможностей.
+DELETE архивирует задачи/подзадачи без уничтожения work logs и schedule blocks. В Y-010 добавлены HTTP tenant scoping и optimistic locking; подсистема планирования пока не реализована.

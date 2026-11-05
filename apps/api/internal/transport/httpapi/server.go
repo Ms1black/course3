@@ -18,6 +18,7 @@ type Options struct {
 	LocalPortOnly  bool
 	Identity       Identity
 	Documents      Documents
+	Tasks          Tasks
 	WebOrigin      string
 	RequestTimeout time.Duration
 	MaxUploadBytes int64
@@ -46,6 +47,18 @@ func New(readiness ReadinessChecker, logger *slog.Logger, spec []byte, options O
 		mux.HandleFunc("POST /v1/auth/logout", a.guard(a.logout))
 		mux.HandleFunc("POST /v1/auth/refresh", a.guard(a.refresh))
 		mux.HandleFunc("GET /v1/me", a.guard(a.me))
+		if options.Tasks != nil {
+			mux.HandleFunc("POST /v1/tasks", a.guard(a.createTask))
+			mux.HandleFunc("GET /v1/tasks", a.guard(a.listTasks))
+			mux.HandleFunc("GET /v1/tasks/{task}", a.guard(a.getTask))
+			mux.HandleFunc("PATCH /v1/tasks/{task}", a.guard(a.updateTask))
+			mux.HandleFunc("DELETE /v1/tasks/{task}", a.guard(a.deleteTask))
+			mux.HandleFunc("POST /v1/tasks/{task}/subtasks", a.guard(a.addSubtask))
+			mux.HandleFunc("GET /v1/tasks/{task}/subtasks", a.guard(a.listSubtasks))
+			mux.HandleFunc("GET /v1/subtasks/{subtask}", a.guard(a.getSubtask))
+			mux.HandleFunc("PATCH /v1/subtasks/{subtask}", a.guard(a.updateSubtask))
+			mux.HandleFunc("DELETE /v1/subtasks/{subtask}", a.guard(a.deleteSubtask))
+		}
 		if options.Documents != nil {
 			mux.HandleFunc("POST /v1/tasks/{task}/documents", a.guard(a.upload))
 			mux.HandleFunc("GET /v1/documents/{document}", a.guard(a.download))

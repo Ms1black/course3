@@ -8,6 +8,8 @@ import (
 	"course3/apps/api/internal/documents"
 	"course3/apps/api/internal/documents/local"
 	docpg "course3/apps/api/internal/documents/postgres"
+	"course3/apps/api/internal/tasks"
+	taskpg "course3/apps/api/internal/tasks/postgres"
 	"crypto/tls"
 	"errors"
 	"log/slog"
@@ -40,6 +42,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	defer files.Close()
 	handler := httpapi.New(health.New(pool, cfg.DBTimeout), logger, spec, httpapi.Options{
 		LocalPortOnly: cfg.LocalPortOnly,
+		Tasks:         tasks.New(taskpg.New(pool)),
 		Identity:      auth.New(authpg.New(pool), cfg.SessionTTL),
 		Documents:     documents.New(docpg.New(pool), files, cfg.MaxUploadBytes),
 		WebOrigin:     cfg.WebOrigin, MaxUploadBytes: cfg.MaxUploadBytes, RequestTimeout: cfg.RequestTimeout,
