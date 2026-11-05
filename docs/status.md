@@ -6,7 +6,7 @@ Y-007–Y-009: атомарный owner bootstrap, Argon2id, web/native сесс
 в [PR #2](https://github.com/Ms1black/course3/pull/2).
 
 Реализован task core Y-010: CRUD задач/подзадач, категории, дедлайны, версии,
-архивирование и граф без циклов. Новый PostgreSQL/HTTP прогон ожидает CI.
+архивирование и граф без циклов. PostgreSQL/HTTP прогон прошёл в [PR #3](https://github.com/Ms1black/course3/pull/3).
 HTTP загрузка PDF теперь связана с API создания задач. PDF extraction, AI,
 планировщик и полноценные клиенты ещё не реализованы. SessionKit — модуль Keychain, не iOS-приложение.
 Доверие TLS на реальном iPhone и device E2E остаются внешними проверками Y-021/Y-023.
@@ -21,14 +21,14 @@ HTTP-адаптер, сервис готовности и PostgreSQL-инфра�
 |---|---|---|
 | Y-001 | **DONE**: структура, README, .gitignore, Makefile; исходники опубликованы, GitHub Private подтверждён API | `make help` и исключение локальных файлов проверены на Ubuntu/macOS в CI |
 | Y-002 | **DONE**: Compose, healthchecks, volume, автоматические миграции | Стек проверен в GitHub CI; прежняя Windows-проверка использовала порт 18080 |
-| Y-003 | **DONE**: up/down SQL базовых сущностей; составные FK | Проверены up → down → up, tenant FK, отрицательные оценки и интервалы. Запрет циклов зависимостей будет добавлен с task API |
+| Y-003 | **DONE**: up/down SQL базовых сущностей; составные FK | Проверены up → down → up, tenant FK, отрицательные оценки и интервалы. Запрет циклов реализован и проверен в task-модуле Y-010 |
 | Y-004 | **DONE**: Go API, config, graceful shutdown, liveness/readiness | go test, vet, build успешны; healthz/readyz HTTP 200; отказ и таймаут БД покрыты unit tests |
 | Y-005 | **DONE**: контракт реализованных маршрутов, Swagger, единые ошибки | Redocly lint: 0 ошибок, 1 style warning про `/swagger/`; доступ по HTTP проверен. Контракт business endpoints добавляется с реализацией |
 | Y-006 | **DONE**: CI test/vet/race/format/build, contract lint, stack и migration up/down; main защищён обязательным `foundation`, включая администратора | Push и PR workflow успешны: [прогон PR](https://github.com/Ms1black/course3/actions/runs/41315382786). Ветка должна быть актуальна; force push и удаление запрещены |
 | Y-007 | **DONE**: транзакционный bootstrap, UUID, Argon2id, лимит попыток | Конкурентный setup проверен на PostgreSQL: один успех, один отказ |
 | Y-008 | **DONE**: cookie/Bearer, CSRF, guard, TTL, ротация, logout, Keychain package | PostgreSQL-интеграция и Keychain тест на macOS CI прошли; полный iOS/device test отдельно Y-021 |
 | Y-009 | **DONE**: лимит PDF, сигнатура, UUID storage, ACL, согласие/отзыв | PostgreSQL/HTTP интеграция прошла; извлечение текста отдельно Y-013 |
-| Y-010 | IN_PROGRESS: CRUD задач/подзадач, If-Match/409, архивирование, зависимости | Прогон новой PostgreSQL/HTTP интеграции в CI |
+| Y-010 | **DONE**: CRUD задач/подзадач, If-Match/409, архивирование, зависимости | PostgreSQL/HTTP lifecycle, гонка версий, tenant scoping и сохранение истории прошли в CI |
 | Y-011–Y-024 | Не реализованы | Availability/work logs → AI → planner → web/iOS → E2E |
 | Y-025 | Request ID, таймауты, приватные логи, счётчики | Полные error/latency metrics и проверка всех будущих модулей |
 | Y-026 | Не реализована | Бэкапы БД+файлов и реальный restore drill |
