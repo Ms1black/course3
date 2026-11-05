@@ -8,6 +8,8 @@ import (
 	"course3/apps/api/internal/documents"
 	"course3/apps/api/internal/documents/local"
 	docpg "course3/apps/api/internal/documents/postgres"
+	"course3/apps/api/internal/tasks"
+	taskpg "course3/apps/api/internal/tasks/postgres"
 	"course3/apps/api/internal/transport/httpapi"
 	"encoding/json"
 	"fmt"
@@ -103,7 +105,8 @@ func TestIdentityFilesIntegration(t *testing.T) {
 	defer files.Close()
 	as := auth.New(ar, time.Hour)
 	ds := documents.New(docpg.New(db), files, 1024)
-	handler := httpapi.New(nil, slog.New(slog.NewTextHandler(io.Discard, nil)), nil, httpapi.Options{Identity: as, Documents: ds, WebOrigin: "https://client.test", MaxUploadBytes: 1024})
+	taskService := tasks.New(taskpg.New(db))
+	handler := httpapi.New(nil, slog.New(slog.NewTextHandler(io.Discard, nil)), nil, httpapi.Options{Identity: as, Documents: ds, Tasks: taskService, WebOrigin: "https://client.test", MaxUploadBytes: 1024})
 	server := httptest.NewTLSServer(handler)
 	defer server.Close()
 	client := server.Client()
@@ -140,9 +143,7 @@ func TestIdentityFilesIntegration(t *testing.T) {
 	}
 	request("PUT", "/v1/consent/ai", `{"allowed":false}`, token, 200)
 	var task, other, foreign string
-	if e = db.QueryRow(ctx, "INSERT INTO tasks(user_id,title) VALUES($1,'fixture') RETURNING id::text", owner).Scan(&task); e != nil {
-		t.Fatal(e)
-	}
+	task = request("POST", "/v1/tasks", `{"title":"PDF fixture"}`, token, 201)["id"].(string)
 	if e = db.QueryRow(ctx, "INSERT INTO users(email,password_hash) VALUES('foreign@test.invalid','fixture') RETURNING id::text").Scan(&other); e != nil {
 		t.Fatal(e)
 	}
@@ -185,6 +186,11 @@ func TestIdentityFilesIntegration(t *testing.T) {
 	if _, _, e = ds.Download(ctx, other, id); e != documents.ErrNotFound {
 		t.Fatal("foreign download", e)
 	}
+	if e = taskService.Delete(ctx, owner, task, 1); e != nil {
+		t.Fatal(e)
+	}
+	request("GET", "/v1/documents/"+id, "", token, 404)
+	upload(task, "file.pdf", "%PDF-1.7\n", 404)
 	next := request("POST", "/v1/auth/refresh", "", token, 200)["access_token"].(string)
 	request("GET", "/v1/me", "", token, 401)
 	request("POST", "/v1/auth/logout", "", next, 204)

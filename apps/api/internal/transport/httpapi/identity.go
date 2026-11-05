@@ -5,6 +5,7 @@ import (
 	"context"
 	"course3/apps/api/internal/auth"
 	"course3/apps/api/internal/documents"
+	"course3/apps/api/internal/tasks"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -36,7 +37,7 @@ const sessionCookie = "__Host-y_session"
 func (a *api) businessError(w http.ResponseWriter, r *http.Request, e error) {
 	status, code, msg := 500, "INTERNAL", "Internal server error"
 	switch {
-	case errors.Is(e, auth.ErrInvalid), errors.Is(e, documents.ErrInvalid):
+	case errors.Is(e, auth.ErrInvalid), errors.Is(e, documents.ErrInvalid), errors.Is(e, tasks.ErrInvalid):
 		status, code, msg = 422, "INVALID_INPUT", "Invalid input"
 	case errors.Is(e, auth.ErrUnauthorized):
 		status, code, msg = 401, "UNAUTHORIZED", "Authentication required"
@@ -45,19 +46,22 @@ func (a *api) businessError(w http.ResponseWriter, r *http.Request, e error) {
 	case errors.Is(e, auth.ErrLimited):
 		status, code, msg = 429, "RATE_LIMITED", "Try again later"
 		w.Header().Set("Retry-After", "60")
-	case errors.Is(e, documents.ErrNotFound):
+	case errors.Is(e, tasks.ErrConflict):
+		status, code, msg = 409, "VERSION_CONFLICT", "Task version or state conflict"
+	case errors.Is(e, documents.ErrNotFound), errors.Is(e, tasks.ErrNotFound):
 		status, code, msg = 404, "NOT_FOUND", "Document or task not found"
 	case errors.Is(e, documents.ErrTooLarge):
 		status, code, msg = 413, "TOO_LARGE", "Document exceeds size limit"
 	}
 	failure(w, r, status, code, msg)
 }
-func decode(w http.ResponseWriter, r *http.Request, v any) error {
+func decode(w http.ResponseWriter, r *http.Request, v any) error { return decodeLimit(w, r, v, 4096) }
+func decodeLimit(w http.ResponseWriter, r *http.Request, v any, limit int64) error {
 	media, _, e := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if e != nil || media != "application/json" {
 		return auth.ErrInvalid
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	d := json.NewDecoder(r.Body)
 	d.DisallowUnknownFields()
 	if e = d.Decode(v); e != nil {

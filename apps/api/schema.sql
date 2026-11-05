@@ -184,3 +184,9 @@ INSERT INTO ai_consents(user_id,granted_at) SELECT user_id,now() FROM user_prefe
 -- Consent is available before the full preferences/onboarding module exists.
 ALTER TABLE user_preferences DROP COLUMN consent_ai;
 COMMIT;
+
+BEGIN;
+ALTER TABLE tasks ADD COLUMN deleted_at timestamptz;
+ALTER TABLE subtasks ADD COLUMN deleted_at timestamptz;
+CREATE INDEX tasks_active_owner ON tasks(user_id,created_at,id) WHERE deleted_at IS NULL;
+COMMIT;

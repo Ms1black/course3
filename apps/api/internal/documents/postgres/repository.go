@@ -19,7 +19,7 @@ func safe(e error) error {
 }
 func (r *Repository) TaskOwned(ctx context.Context, owner, task string) (bool, error) {
 	var ok bool
-	e := r.db.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM tasks WHERE id=$1 AND user_id=$2)", task, owner).Scan(&ok)
+	e := r.db.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM tasks WHERE id=$1 AND user_id=$2 AND deleted_at IS NULL)", task, owner).Scan(&ok)
 	return ok, safe(e)
 }
 func (r *Repository) Insert(ctx context.Context, d documents.Document) (documents.Document, error) {
@@ -28,7 +28,7 @@ func (r *Repository) Insert(ctx context.Context, d documents.Document) (document
 }
 func (r *Repository) Find(ctx context.Context, owner, id string) (documents.Document, error) {
 	var d documents.Document
-	e := r.db.QueryRow(ctx, "SELECT id::text,user_id::text,task_id::text,filename_display,storage_key::text,size_bytes FROM documents WHERE id=$1 AND user_id=$2", id, owner).Scan(&d.ID, &d.Owner, &d.TaskID, &d.Name, &d.Key, &d.Size)
+	e := r.db.QueryRow(ctx, "SELECT id::text,user_id::text,task_id::text,filename_display,storage_key::text,size_bytes FROM documents WHERE id=$1 AND user_id=$2 AND EXISTS(SELECT 1 FROM tasks t WHERE t.id=documents.task_id AND t.user_id=documents.user_id AND t.deleted_at IS NULL)", id, owner).Scan(&d.ID, &d.Owner, &d.TaskID, &d.Name, &d.Key, &d.Size)
 	if errors.Is(e, pgx.ErrNoRows) {
 		return d, documents.ErrNotFound
 	}
