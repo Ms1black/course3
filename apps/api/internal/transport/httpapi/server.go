@@ -4,6 +4,7 @@ package httpapi
 import (
 	"context"
 	"course3/apps/api/internal/availability"
+	"course3/apps/api/internal/tasks"
 	"log/slog"
 	"net/http"
 	"sync/atomic"
@@ -15,6 +16,7 @@ type ReadinessChecker interface {
 }
 
 type Options struct {
+	Work         *tasks.WorkService
 	Availability *availability.Service
 	// LocalPortOnly permits container traffic; the host port must bind to loopback.
 	LocalPortOnly  bool
@@ -44,6 +46,9 @@ func New(readiness ReadinessChecker, logger *slog.Logger, spec []byte, options O
 	mux.HandleFunc("GET /swagger/", a.localOnly(a.swagger))
 	mux.HandleFunc("GET /metrics", a.localOnly(a.metrics))
 	if options.Identity != nil {
+		if options.Work != nil {
+			mux.HandleFunc("POST /v1/work-logs", a.guard(a.recordWork))
+		}
 		if options.Availability != nil {
 			mux.HandleFunc("GET /v1/preferences", a.guard(a.preferences))
 			mux.HandleFunc("PUT /v1/preferences", a.guard(a.preferences))

@@ -825,6 +825,50 @@ paths:
   /v1/busy-blocks:
     get: {"operationId": "getBusyBlock", "summary": "GET busy-blocks", "security": [{"cookieAuth": []}, {"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/BusyBlockResponse"}}}}}, "default": {"$ref": "#/components/responses/Error"}}}
     post: {"operationId": "postBusyBlock", "summary": "POST busy-blocks", "security": [{"cookieAuth": []}, {"bearerAuth": []}], "responses": {"201": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BusyBlockResponse"}}}}, "default": {"$ref": "#/components/responses/Error"}}, "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BusyBlock"}}}}}
+  /v1/work-logs:
+    post:
+      operationId: recordWork
+      summary: Record actual minutes and optionally complete an owned subtask
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - in: header
+          name: If-Match
+          required: true
+          description: Quoted current parent task version
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [subtask_id, duration_minutes]
+              properties:
+                subtask_id: {type: string, format: uuid}
+                duration_minutes: {type: integer, minimum: 1, maximum: 1440}
+                complete: {type: boolean, default: false}
+                context: {type: string, maxLength: 500}
+      responses:
+        '201':
+          description: Recorded work and updated parent revision
+          headers:
+            ETag: {schema: {type: string}}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, task_version, remaining_minutes, forecast_minutes, status]
+                properties:
+                  id: {type: string, format: uuid}
+                  task_version: {type: integer, format: int64}
+                  remaining_minutes: {type: integer}
+                  forecast_minutes: {type: integer}
+                  status: {type: string, enum: [active, done]}
+        default:
+          $ref: '#/components/responses/Error'
 components:
   securitySchemes:
     bearerAuth:

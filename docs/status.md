@@ -30,7 +30,8 @@ HTTP-адаптер, сервис готовности и PostgreSQL-инфра�
 | Y-009 | **DONE**: лимит PDF, сигнатура, UUID storage, ACL, согласие/отзыв | PostgreSQL/HTTP интеграция прошла; извлечение текста отдельно Y-013 |
 | Y-010 | **DONE**: CRUD задач/подзадач, If-Match/409, архивирование, зависимости | PostgreSQL/HTTP lifecycle, гонка версий, tenant scoping и сохранение истории прошли в CI |
 | Y-011 | **DONE**: настройки, недельные правила и разовая занятость | PostgreSQL и CI прошли в [PR #4](https://github.com/Ms1black/course3/pull/4) |
-| Y-012–Y-024 | Не реализованы | Availability/work logs → AI → planner → web/iOS → E2E |
+| Y-012 | **DONE**: учёт времени, завершение и прогноз остатка | PostgreSQL и CI прошли в [PR #5](https://github.com/Ms1black/course3/pull/5) |
+| Y-013–Y-024 | Не реализованы | Availability/work logs → AI → planner → web/iOS → E2E |
 | Y-025 | Request ID, таймауты, приватные логи, счётчики | Полные error/latency metrics и проверка всех будущих модулей |
 | Y-026 | Не реализована | Бэкапы БД+файлов и реальный restore drill |
 | Y-027 | Начальная CI и инструкции | Final CI, security gate, реальный device test |
