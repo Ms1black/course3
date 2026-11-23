@@ -7,7 +7,7 @@ Y-007–Y-009: атомарный owner bootstrap, Argon2id, web/native сесс
 
 Реализован task core Y-010: CRUD задач/подзадач, категории, дедлайны, версии,
 архивирование и граф без циклов. PostgreSQL/HTTP прогон прошёл в [PR #3](https://github.com/Ms1black/course3/pull/3).
-HTTP загрузка PDF теперь связана с API создания задач. PDF extraction, AI,
+HTTP загрузка PDF теперь связана с API создания задач. AI,
 планировщик и полноценные клиенты ещё не реализованы. SessionKit — модуль Keychain, не iOS-приложение.
 Доверие TLS на реальном iPhone и device E2E остаются внешними проверками Y-021/Y-023.
 
@@ -31,7 +31,8 @@ HTTP-адаптер, сервис готовности и PostgreSQL-инфра�
 | Y-010 | **DONE**: CRUD задач/подзадач, If-Match/409, архивирование, зависимости | PostgreSQL/HTTP lifecycle, гонка версий, tenant scoping и сохранение истории прошли в CI |
 | Y-011 | **DONE**: настройки, недельные правила и разовая занятость | PostgreSQL и CI прошли в [PR #4](https://github.com/Ms1black/course3/pull/4) |
 | Y-012 | **DONE**: учёт времени, завершение и прогноз остатка | PostgreSQL и CI прошли в [PR #5](https://github.com/Ms1black/course3/pull/5) |
-| Y-013–Y-024 | Не реализованы | Availability/work logs → AI → planner → web/iOS → E2E |
+| Y-013 | Локальное извлечение текста PDF | Ожидается CI |
+| Y-014–Y-024 | Не реализованы | Availability/work logs → AI → planner → web/iOS → E2E |
 | Y-025 | Request ID, таймауты, приватные логи, счётчики | Полные error/latency metrics и проверка всех будущих модулей |
 | Y-026 | Не реализована | Бэкапы БД+файлов и реальный restore drill |
 | Y-027 | Начальная CI и инструкции | Final CI, security gate, реальный device test |

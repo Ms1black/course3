@@ -7,6 +7,7 @@ import (
 	authpg "course3/apps/api/internal/auth/postgres"
 	"course3/apps/api/internal/documents"
 	"course3/apps/api/internal/documents/local"
+	"course3/apps/api/internal/documents/poppler"
 	docpg "course3/apps/api/internal/documents/postgres"
 	"course3/apps/api/internal/tasks"
 	taskpg "course3/apps/api/internal/tasks/postgres"
@@ -106,7 +107,7 @@ func TestIdentityFilesIntegration(t *testing.T) {
 	as := auth.New(ar, time.Hour)
 	ds := documents.New(docpg.New(db), files, 1024)
 	taskService := tasks.New(taskpg.New(db))
-	handler := httpapi.New(nil, slog.New(slog.NewTextHandler(io.Discard, nil)), nil, httpapi.Options{Identity: as, Documents: ds, Tasks: taskService, WebOrigin: "https://client.test", MaxUploadBytes: 1024})
+	handler := httpapi.New(nil, slog.New(slog.NewTextHandler(io.Discard, nil)), nil, httpapi.Options{Identity: as, Documents: ds, Text: documents.NewTextService(docpg.New(db), files, poppler.New()), Tasks: taskService, WebOrigin: "https://client.test", MaxUploadBytes: 1024})
 	server := httptest.NewTLSServer(handler)
 	defer server.Close()
 	client := server.Client()
@@ -186,10 +187,29 @@ func TestIdentityFilesIntegration(t *testing.T) {
 	if _, _, e = ds.Download(ctx, other, id); e != documents.ErrNotFound {
 		t.Fatal("foreign download", e)
 	}
+	for _, sample := range []struct{ name, status, text string }{{"text", "ready", "Read chapter three"}, {"scan", "unsupported", ""}} {
+		data, e := os.ReadFile("testdata/" + sample.name + ".pdf")
+		if e != nil {
+			t.Fatal(e)
+		}
+		uploaded := upload(task, sample.name+".pdf", string(data), 201)
+		path := "/v1/documents/" + uploaded + "/parse"
+		request("POST", path, "", "", 401)
+		for attempt := 0; attempt < 2; attempt++ {
+			result := request("POST", path, "", token, 200)
+			if result["parse_status"] != sample.status || result["text"] != sample.text {
+				t.Fatal("unexpected PDF result", sample.name, result["parse_status"])
+			}
+		}
+	}
+	if result := request("POST", "/v1/documents/"+id+"/parse", "", token, 200); result["parse_status"] != "failed" {
+		t.Fatal("invalid PDF accepted")
+	}
 	if e = taskService.Delete(ctx, owner, task, 1); e != nil {
 		t.Fatal(e)
 	}
 	request("GET", "/v1/documents/"+id, "", token, 404)
+	request("POST", "/v1/documents/"+id+"/parse", "", token, 404)
 	upload(task, "file.pdf", "%PDF-1.7\n", 404)
 	next := request("POST", "/v1/auth/refresh", "", token, 200)["access_token"].(string)
 	request("GET", "/v1/me", "", token, 401)

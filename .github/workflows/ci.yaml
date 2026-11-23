@@ -111,6 +111,7 @@ jobs:
         with:
           go-version-file: apps/api/go.mod
           cache-dependency-path: apps/api/go.sum
+      - run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils
       - run: go test -race -count=1 ./tests
         working-directory: apps/api
         env:

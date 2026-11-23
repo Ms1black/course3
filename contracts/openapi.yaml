@@ -3,7 +3,7 @@ security: []
 info:
   title: Y API
   version: 0.3.0
-  description: Foundation, owner setup, web/native sessions, private PDF files and revocable AI consent. Includes versioned task/subtask CRUD. PDF extraction is not implemented.
+  description: Foundation, owner setup, web/native sessions, private PDF files and revocable AI consent. Includes versioned task/subtask CRUD. Includes local PDF text extraction.
 servers:
   - url: /
 paths:
@@ -867,6 +867,31 @@ paths:
                   remaining_minutes: {type: integer}
                   forecast_minutes: {type: integer}
                   status: {type: string, enum: [active, done]}
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/documents/{document}/parse:
+    post:
+      operationId: parseDocument
+      summary: Extract text locally from an owned PDF or read its cached result
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: document
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Ready includes extracted text. Unsupported means no text layer. Failed indicates a parsing or output-limit failure.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [parse_status, text]
+                properties:
+                  parse_status: {type: string, enum: [ready, unsupported, failed]}
+                  text: {type: string}
         default:
           $ref: '#/components/responses/Error'
 components:

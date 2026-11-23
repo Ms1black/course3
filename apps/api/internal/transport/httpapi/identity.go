@@ -278,3 +278,12 @@ func (a *api) consent(w http.ResponseWriter, r *http.Request, p principal) {
 	}
 	writeJSON(w, 200, map[string]bool{"allowed": allow})
 }
+
+func (a *api) parsePDF(w http.ResponseWriter, r *http.Request, p principal) {
+	result, e := a.options.Text.Parse(r.Context(), p.session.User.ID, r.PathValue("document"))
+	if e != nil {
+		a.businessError(w, r, e)
+		return
+	}
+	writeJSON(w, 200, map[string]string{"parse_status": result.Status, "text": result.Text})
+}

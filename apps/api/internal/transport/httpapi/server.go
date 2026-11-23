@@ -4,6 +4,7 @@ package httpapi
 import (
 	"context"
 	"course3/apps/api/internal/availability"
+	"course3/apps/api/internal/documents"
 	"course3/apps/api/internal/tasks"
 	"log/slog"
 	"net/http"
@@ -16,6 +17,7 @@ type ReadinessChecker interface {
 }
 
 type Options struct {
+	Text         *documents.TextService
 	Work         *tasks.WorkService
 	Availability *availability.Service
 	// LocalPortOnly permits container traffic; the host port must bind to loopback.
@@ -74,6 +76,9 @@ func New(readiness ReadinessChecker, logger *slog.Logger, spec []byte, options O
 			mux.HandleFunc("GET /v1/subtasks/{subtask}", a.guard(a.getSubtask))
 			mux.HandleFunc("PATCH /v1/subtasks/{subtask}", a.guard(a.updateSubtask))
 			mux.HandleFunc("DELETE /v1/subtasks/{subtask}", a.guard(a.deleteSubtask))
+		}
+		if options.Text != nil {
+			mux.HandleFunc("POST /v1/documents/{document}/parse", a.guard(a.parsePDF))
 		}
 		if options.Documents != nil {
 			mux.HandleFunc("POST /v1/tasks/{task}/documents", a.guard(a.upload))
