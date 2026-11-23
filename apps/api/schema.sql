@@ -192,3 +192,4 @@ CREATE INDEX tasks_active_owner ON tasks(user_id,created_at,id) WHERE deleted_at
 COMMIT;
 ALTER TABLE user_preferences ADD COLUMN version bigint NOT NULL DEFAULT 1 CHECK(version > 0);
 ALTER TABLE documents ADD COLUMN extracted_text text NOT NULL DEFAULT '' CHECK (octet_length(extracted_text)<=1048576);
+ALTER TABLE ai_analyses ADD COLUMN version bigint NOT NULL DEFAULT 1 CHECK(version>0);

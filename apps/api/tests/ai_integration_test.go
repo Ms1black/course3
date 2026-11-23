@@ -44,4 +44,38 @@ func TestAIAnalysisStorage(t *testing.T) {
 	if e = db.QueryRow(ctx, "SELECT status FROM ai_analyses WHERE id=$1 AND user_id=$2", id, owner).Scan(&status); e != nil || status != "review" {
 		t.Fatal(status, e)
 	}
+
+	repo := pg.New(db)
+	if _, e = repo.Approve(ctx, owner, id, 1, 1); !errors.Is(e, ai.ErrInvalid) {
+		t.Fatal("invalid draft approved", e)
+	}
+	if _, e = repo.Read(ctx, task, id); !errors.Is(e, ai.ErrMissing) {
+		t.Fatal("foreign review visible", e)
+	}
+	proposal := ai.Proposal{Subtasks: []ai.Suggestion{{Title: "Read with notes", Minutes: 35}}}
+	edited, e := repo.Edit(ctx, owner, id, 1, proposal)
+	if e != nil || edited.Version != 2 {
+		t.Fatal(edited, e)
+	}
+	reread, e := repo.Read(ctx, owner, id)
+	if e != nil || reread.Raw != edited.Raw {
+		t.Fatal("edit lost", e)
+	}
+	if _, e = repo.Approve(ctx, owner, id, 1, 1); !errors.Is(e, ai.ErrConflict) {
+		t.Fatal("stale analysis", e)
+	}
+	if _, e = repo.Approve(ctx, owner, id, 2, 2); !errors.Is(e, ai.ErrConflict) {
+		t.Fatal("stale task", e)
+	}
+	approved, e := repo.Approve(ctx, owner, id, 2, 1)
+	if e != nil || approved.Status != "approved" || approved.TaskVersion != 2 {
+		t.Fatal(approved, e)
+	}
+	if _, e = repo.Approve(ctx, owner, id, 3, 2); !errors.Is(e, ai.ErrConflict) {
+		t.Fatal("duplicate approval", e)
+	}
+	var count int
+	if e = db.QueryRow(ctx, "SELECT count(*) FROM subtasks WHERE task_id=$1 AND user_id=$2 AND title='Read with notes' AND estimated_minutes=35", task, owner).Scan(&count); e != nil || count != 1 {
+		t.Fatal(count, e)
+	}
 }

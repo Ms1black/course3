@@ -141,3 +141,23 @@ func (r *Repository) Mutate(ctx context.Context, owner, id string, version int64
 	}
 	return t, nil
 }
+
+// AppendReviewed joins the analysis approval transaction. Its caller holds the parent task lock.
+func AppendReviewed(ctx context.Context, tx pgx.Tx, owner, id string, inputs []tasks.SubtaskInput) error {
+	task, e := load(ctx, tx, owner, id, true)
+	if e != nil {
+		return e
+	}
+	if task.Status == "done" || task.Status == "cancelled" || len(task.Subtasks)+len(inputs) > 200 {
+		return tasks.ErrConflict
+	}
+	for _, in := range inputs {
+		_, e = tx.Exec(ctx, "INSERT INTO subtasks(user_id,task_id,title,estimated_minutes,remaining_minutes,splittable,position) VALUES($1,$2,$3,$4,$4,$5,$6)", owner, id, in.Title, in.Estimated, in.Splittable, len(task.Subtasks))
+		if e != nil {
+			return safe(e)
+		}
+		task.Subtasks = append(task.Subtasks, tasks.Subtask{})
+	}
+	_, e = tx.Exec(ctx, "UPDATE tasks SET version=version+1,updated_at=now() WHERE id=$1 AND user_id=$2", id, owner)
+	return safe(e)
+}
