@@ -42,10 +42,12 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		return err
 	}
 	defer files.Close()
+	taskRepo := taskpg.New(pool)
 	handler := httpapi.New(health.New(pool, cfg.DBTimeout), logger, spec, httpapi.Options{
+		Work:          tasks.NewWorkService(taskRepo),
 		Availability:  availability.New(availabilitypg.New(pool)),
 		LocalPortOnly: cfg.LocalPortOnly,
-		Tasks:         tasks.New(taskpg.New(pool)),
+		Tasks:         tasks.New(taskRepo),
 		Identity:      auth.New(authpg.New(pool), cfg.SessionTTL),
 		Documents:     documents.New(docpg.New(pool), files, cfg.MaxUploadBytes),
 		WebOrigin:     cfg.WebOrigin, MaxUploadBytes: cfg.MaxUploadBytes, RequestTimeout: cfg.RequestTimeout,

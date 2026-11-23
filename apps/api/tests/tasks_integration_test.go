@@ -42,7 +42,7 @@ func TestTaskHTTPIntegration(t *testing.T) {
 	if e := ar.SaveSession(ctx, auth.User{ID: owner}, hash[:], "native", time.Now().Add(time.Hour)); e != nil {
 		t.Fatal(e)
 	}
-	server := httptest.NewTLSServer(httpapi.New(nil, slog.New(slog.NewTextHandler(io.Discard, nil)), nil, httpapi.Options{Identity: auth.New(ar, time.Hour), Tasks: service}))
+	server := httptest.NewTLSServer(httpapi.New(nil, slog.New(slog.NewTextHandler(io.Discard, nil)), nil, httpapi.Options{Identity: auth.New(ar, time.Hour), Work: tasks.NewWorkService(repo), Tasks: service}))
 	defer server.Close()
 	client := server.Client()
 	type result struct {
@@ -96,6 +96,25 @@ func TestTaskHTTPIntegration(t *testing.T) {
 		t.Fatal("deadline not cleared")
 	}
 	check("PATCH", path, `{"title":"stale"}`, 1, 409)
+	recordTask := check("POST", "/v1/tasks", `{"title":"Logged task"}`, 0, 201)
+	logPath := "/v1/tasks/" + recordTask["id"].(string)
+	recordTask = check("POST", logPath+"/subtasks", `{"title":"Read","estimated_minutes":30}`, 1, 201)
+	logSub := recordTask["subtasks"].([]any)[0].(map[string]any)["id"].(string)
+	body := fmt.Sprintf(`{"subtask_id":"%s","duration_minutes":12}`, logSub)
+	logged := check("POST", "/v1/work-logs", body, 2, 201)
+	if logged["remaining_minutes"] != float64(18) || logged["forecast_minutes"] != float64(18) {
+		t.Fatal(logged)
+	}
+	check("POST", "/v1/work-logs", body, 2, 409)
+	logged = check("POST", "/v1/work-logs", fmt.Sprintf(`{"subtask_id":"%s","duration_minutes":14,"complete":true}`, logSub), 3, 201)
+	if logged["status"] != "done" || logged["remaining_minutes"] != float64(0) {
+		t.Fatal(logged)
+	}
+	var total int
+	if e := db.QueryRow(ctx, "SELECT sum(duration_minutes) FROM work_logs WHERE user_id=$1 AND subtask_id=$2", owner, logSub).Scan(&total); e != nil || total != 26 {
+		t.Fatal(total, e)
+	}
+	check("DELETE", logPath, "", 4, 204)
 	foreign, e := service.Create(ctx, other, tasks.Fields{Title: "Foreign"})
 	if e != nil {
 		t.Fatal(e)
