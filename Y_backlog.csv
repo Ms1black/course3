@@ -10,7 +10,7 @@ Y-008,E1 Identity & Security,"Сессии/cookie для web, токены Keych
 Y-009,E1 Identity & Security,"Безопасные файлы: лимиты, тип, random paths, ACL, consent",5,Y-007,проверка размера/сигнатуры; запрет path traversal; нет утечки в логах,DONE
 Y-010,E2 Task Core,CRUD tasks/subtasks + категории/дедлайны/версии,7,"Y-003,Y-005,Y-008",task lifecycle и optimistic conflict 409 протестированы,DONE
 Y-011,E2 Task Core,"Регулярная доступность, busy blocks, preferences",6,Y-010,спортивные/сон/поездки блокируют планирование,DONE
-Y-012,E2 Task Core,"Work logs, завершение и адаптивная корректировка оценок",6,Y-010,фактическое время учтено; outlier не ломает прогноз,TODO
+Y-012,E2 Task Core,"Work logs, завершение и адаптивная корректировка оценок",6,Y-010,фактическое время учтено; outlier не ломает прогноз,DONE
 Y-013,E3 Documents & AI,"Локальное хранение, PDF text extraction",5,"Y-009,Y-010",разбор текстового PDF; image-only маркируется unsupported,TODO
 Y-014,E3 Documents & AI,AI provider interface + реальный облачный адаптер,6,"Y-005,Y-013",реальный запрос и лимит/timeout; нет отправки без consent,TODO
 Y-015,E3 Documents & AI,Structured output validation + review/edit/approve,7,"Y-014,Y-010",невалидный ответ не утверждается; ручная правка сохраняется,TODO
