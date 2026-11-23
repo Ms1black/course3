@@ -1,6 +1,6 @@
 # Проверяемый статус
 
-Актуально на 05.11.2026. Foundation Y-001–Y-006 готов. Реализован пакет
+Актуально на 23.11.2026. Foundation Y-001–Y-006 готов. Реализован пакет
 Y-007–Y-009: атомарный owner bootstrap, Argon2id, web/native сессии, CSRF,
 ротация/отзыв токенов, приватный приём PDF и согласие на AI. Пакет Y-007–Y-009 прошёл обязательные PostgreSQL и Keychain проверки CI
 в [PR #2](https://github.com/Ms1black/course3/pull/2).
@@ -29,7 +29,8 @@ HTTP-адаптер, сервис готовности и PostgreSQL-инфра�
 | Y-008 | **DONE**: cookie/Bearer, CSRF, guard, TTL, ротация, logout, Keychain package | PostgreSQL-интеграция и Keychain тест на macOS CI прошли; полный iOS/device test отдельно Y-021 |
 | Y-009 | **DONE**: лимит PDF, сигнатура, UUID storage, ACL, согласие/отзыв | PostgreSQL/HTTP интеграция прошла; извлечение текста отдельно Y-013 |
 | Y-010 | **DONE**: CRUD задач/подзадач, If-Match/409, архивирование, зависимости | PostgreSQL/HTTP lifecycle, гонка версий, tenant scoping и сохранение истории прошли в CI |
-| Y-011–Y-024 | Не реализованы | Availability/work logs → AI → planner → web/iOS → E2E |
+| Y-011 | **DONE**: настройки, недельные правила и разовая занятость | PostgreSQL и CI прошли в [PR #4](https://github.com/Ms1black/course3/pull/4) |
+| Y-012–Y-024 | Не реализованы | Availability/work logs → AI → planner → web/iOS → E2E |
 | Y-025 | Request ID, таймауты, приватные логи, счётчики | Полные error/latency metrics и проверка всех будущих модулей |
 | Y-026 | Не реализована | Бэкапы БД+файлов и реальный restore drill |
 | Y-027 | Начальная CI и инструкции | Final CI, security gate, реальный device test |

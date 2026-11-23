@@ -816,6 +816,15 @@ paths:
         schema:
           type: string
           pattern: ^"[1-9][0-9]*"$
+  /v1/preferences:
+    get: {"operationId": "getPreferences", "summary": "GET preferences", "security": [{"cookieAuth": []}, {"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Preferences"}}}}, "default": {"$ref": "#/components/responses/Error"}}}
+    put: {"operationId": "putPreferences", "summary": "PUT preferences", "security": [{"cookieAuth": []}, {"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Preferences"}}}}, "default": {"$ref": "#/components/responses/Error"}}, "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Preferences"}}}}}
+  /v1/availability-rules:
+    get: {"operationId": "getWeeklyRule", "summary": "GET availability-rules", "security": [{"cookieAuth": []}, {"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/WeeklyRuleResponse"}}}}}, "default": {"$ref": "#/components/responses/Error"}}}
+    post: {"operationId": "postWeeklyRule", "summary": "POST availability-rules", "security": [{"cookieAuth": []}, {"bearerAuth": []}], "responses": {"201": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WeeklyRuleResponse"}}}}, "default": {"$ref": "#/components/responses/Error"}}, "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WeeklyRule"}}}}}
+  /v1/busy-blocks:
+    get: {"operationId": "getBusyBlock", "summary": "GET busy-blocks", "security": [{"cookieAuth": []}, {"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/BusyBlockResponse"}}}}}, "default": {"$ref": "#/components/responses/Error"}}}
+    post: {"operationId": "postBusyBlock", "summary": "POST busy-blocks", "security": [{"cookieAuth": []}, {"bearerAuth": []}], "responses": {"201": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BusyBlockResponse"}}}}, "default": {"$ref": "#/components/responses/Error"}}, "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BusyBlock"}}}}}
 components:
   securitySchemes:
     bearerAuth:
@@ -828,6 +837,11 @@ components:
       name: __Host-y_session
       description: Secure HttpOnly SameSite=Strict cookie. Mutations require configured Origin and X-CSRF-Token from login or me.
   schemas:
+    Preferences: {"type": "object", "required": ["timezone", "day_max_minutes", "default_min_block"], "properties": {"timezone": {"type": "string"}, "day_max_minutes": {"type": "integer", "minimum": 5, "maximum": 1440}, "buffer_minutes": {"type": "integer", "minimum": 0}, "default_min_block": {"type": "integer", "minimum": 5}, "version": {"type": "integer", "minimum": 0, "description": "Use zero for initial setup, otherwise the last read version."}}, "additionalProperties": false}
+    WeeklyRule: {"type": "object", "required": ["type", "timezone", "weekdays", "start_minute", "end_minute"], "properties": {"type": {"type": "string", "enum": ["available", "sleep", "sport", "travel", "busy"]}, "timezone": {"type": "string"}, "weekdays": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "integer", "minimum": 0, "maximum": 6}, "description": "Sunday is 0."}, "start_minute": {"type": "integer", "minimum": 0, "maximum": 1439}, "end_minute": {"type": "integer", "minimum": 0, "maximum": 1439}}, "additionalProperties": false}
+    WeeklyRuleResponse: {"type": "object", "required": ["type", "timezone", "weekdays", "start_minute", "end_minute", "id"], "properties": {"type": {"type": "string", "enum": ["available", "sleep", "sport", "travel", "busy"]}, "timezone": {"type": "string"}, "weekdays": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "integer", "minimum": 0, "maximum": 6}, "description": "Sunday is 0."}, "start_minute": {"type": "integer", "minimum": 0, "maximum": 1439}, "end_minute": {"type": "integer", "minimum": 0, "maximum": 1439}, "id": {"type": "string", "format": "uuid"}}, "additionalProperties": false}
+    BusyBlock: {"type": "object", "required": ["type", "start_at", "end_at"], "properties": {"type": {"type": "string", "enum": ["sleep", "sport", "travel", "busy"]}, "start_at": {"type": "string", "format": "date-time"}, "end_at": {"type": "string", "format": "date-time"}}, "additionalProperties": false}
+    BusyBlockResponse: {"type": "object", "required": ["type", "start_at", "end_at", "id"], "properties": {"type": {"type": "string", "enum": ["sleep", "sport", "travel", "busy"]}, "start_at": {"type": "string", "format": "date-time"}, "end_at": {"type": "string", "format": "date-time"}, "id": {"type": "string", "format": "uuid"}}, "additionalProperties": false}
     TaskCreate:
       type: object
       additionalProperties: false

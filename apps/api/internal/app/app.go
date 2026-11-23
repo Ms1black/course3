@@ -5,6 +5,8 @@ import (
 	"context"
 	"course3/apps/api/internal/auth"
 	authpg "course3/apps/api/internal/auth/postgres"
+	"course3/apps/api/internal/availability"
+	availabilitypg "course3/apps/api/internal/availability/postgres"
 	"course3/apps/api/internal/documents"
 	"course3/apps/api/internal/documents/local"
 	docpg "course3/apps/api/internal/documents/postgres"
@@ -41,6 +43,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	}
 	defer files.Close()
 	handler := httpapi.New(health.New(pool, cfg.DBTimeout), logger, spec, httpapi.Options{
+		Availability:  availability.New(availabilitypg.New(pool)),
 		LocalPortOnly: cfg.LocalPortOnly,
 		Tasks:         tasks.New(taskpg.New(pool)),
 		Identity:      auth.New(authpg.New(pool), cfg.SessionTTL),
