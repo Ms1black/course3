@@ -18,6 +18,7 @@ type ReadinessChecker interface {
 }
 
 type Options struct {
+	Reviews      ai.Reviews
 	AI           *ai.Service
 	Text         *documents.TextService
 	Work         *tasks.WorkService
@@ -50,6 +51,11 @@ func New(readiness ReadinessChecker, logger *slog.Logger, spec []byte, options O
 	mux.HandleFunc("GET /swagger/", a.localOnly(a.swagger))
 	mux.HandleFunc("GET /metrics", a.localOnly(a.metrics))
 	if options.Identity != nil {
+		if options.Reviews != nil {
+			mux.HandleFunc("GET /v1/analyses/{analysis}", a.guard(a.review))
+			mux.HandleFunc("PATCH /v1/analyses/{analysis}", a.guard(a.review))
+			mux.HandleFunc("POST /v1/analyses/{analysis}/approve", a.guard(a.review))
+		}
 		if options.AI != nil {
 			mux.HandleFunc("POST /v1/tasks/{task}/analyses", a.guard(a.analyze))
 		}

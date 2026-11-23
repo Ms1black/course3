@@ -52,6 +52,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		provider = gigachat.New(cfg.GigaKey, cfg.GigaScope, cfg.GigaModel)
 	}
 	handler := httpapi.New(health.New(pool, cfg.DBTimeout), logger, spec, httpapi.Options{
+		Reviews:       aipg.New(pool),
 		AI:            ai.New(aipg.New(pool), provider, cfg.GigaModel),
 		Work:          tasks.NewWorkService(taskRepo),
 		Availability:  availability.New(availabilitypg.New(pool)),

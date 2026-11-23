@@ -1,0 +1,15 @@
+package ai
+
+import "testing"
+
+func TestProposalValidation(t *testing.T) {
+	for _, raw := range []string{`{}`, `{"subtasks":[]}`, `{"subtasks":[{"title":" ","estimated_minutes":10}]}`, `{"subtasks":[{"title":"A","estimated_minutes":1441}]}`, `{"subtasks":[{"title":"A","estimated_minutes":4}]}`, `{"subtasks":[{"title":"A","estimated_minutes":20,"user_id":"x"}]}`, `{"subtasks":[{"title":"A","estimated_minutes":20}]} {}`} {
+		if _, e := ParseProposal(raw); e == nil {
+			t.Fatal(raw)
+		}
+	}
+	p, e := ParseProposal(`{"subtasks":[{"title":"  Read  ","estimated_minutes":45}]}`)
+	if e != nil || p.Subtasks[0].Title != "Read" {
+		t.Fatal(p, e)
+	}
+}

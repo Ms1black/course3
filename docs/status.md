@@ -33,7 +33,8 @@ HTTP-адаптер, сервис готовности и PostgreSQL-инфра�
 | Y-012 | **DONE**: учёт времени, завершение и прогноз остатка | PostgreSQL и CI прошли в [PR #5](https://github.com/Ms1black/course3/pull/5) |
 | Y-013 | **DONE**: локальное извлечение текста PDF | Текст, скан, повреждённый файл и архив проверены в [PR #6](https://github.com/Ms1black/course3/pull/6) |
 | Y-014 | IN_PROGRESS: адаптер GigaChat, согласие, лимиты, таймаут и сохранение черновика | Ожидается реальный облачный запрос с ключом |
-| Y-015–Y-024 | Не реализованы | Availability/work logs → AI → planner → web/iOS → E2E |
+| Y-015 | Проверка, правка и утверждение черновика | Ожидается CI |
+| Y-016–Y-024 | Не реализованы | Availability/work logs → AI → planner → web/iOS → E2E |
 | Y-025 | Request ID, таймауты, приватные логи, счётчики | Полные error/latency metrics и проверка всех будущих модулей |
 | Y-026 | Не реализована | Бэкапы БД+файлов и реальный restore drill |
 | Y-027 | Начальная CI и инструкции | Final CI, security gate, реальный device test |
