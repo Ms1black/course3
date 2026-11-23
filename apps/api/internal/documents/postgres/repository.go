@@ -43,3 +43,24 @@ func (r *Repository) Consent(ctx context.Context, owner string) (bool, error) {
 	e := r.db.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM ai_consents WHERE user_id=$1 AND granted_at IS NOT NULL)", owner).Scan(&allow)
 	return allow, safe(e)
 }
+
+const activeDocument = "id=$1 AND user_id=$2 AND EXISTS(SELECT 1 FROM tasks t WHERE t.id=documents.task_id AND t.user_id=documents.user_id AND t.deleted_at IS NULL)"
+
+func (r *Repository) ReadText(ctx context.Context, owner, id string) (documents.TextResult, error) {
+	var result documents.TextResult
+	e := r.db.QueryRow(ctx, "SELECT parse_status,extracted_text FROM documents WHERE "+activeDocument, id, owner).Scan(&result.Status, &result.Text)
+	if errors.Is(e, pgx.ErrNoRows) {
+		return result, documents.ErrNotFound
+	}
+	return result, safe(e)
+}
+func (r *Repository) SaveText(ctx context.Context, owner, id string, result documents.TextResult) error {
+	tag, e := r.db.Exec(ctx, "UPDATE documents SET parse_status=$3,extracted_text=$4 WHERE "+activeDocument, id, owner, result.Status, result.Text)
+	if e != nil {
+		return safe(e)
+	}
+	if tag.RowsAffected() == 0 {
+		return documents.ErrNotFound
+	}
+	return nil
+}
