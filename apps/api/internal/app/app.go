@@ -3,6 +3,9 @@ package app
 
 import (
 	"context"
+	"course3/apps/api/internal/ai"
+	"course3/apps/api/internal/ai/gigachat"
+	aipg "course3/apps/api/internal/ai/postgres"
 	"course3/apps/api/internal/auth"
 	authpg "course3/apps/api/internal/auth/postgres"
 	"course3/apps/api/internal/availability"
@@ -44,7 +47,12 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	}
 	defer files.Close()
 	taskRepo := taskpg.New(pool)
+	var provider ai.Provider
+	if cfg.GigaKey != "" {
+		provider = gigachat.New(cfg.GigaKey, cfg.GigaScope, cfg.GigaModel)
+	}
 	handler := httpapi.New(health.New(pool, cfg.DBTimeout), logger, spec, httpapi.Options{
+		AI:            ai.New(aipg.New(pool), provider, cfg.GigaModel),
 		Work:          tasks.NewWorkService(taskRepo),
 		Availability:  availability.New(availabilitypg.New(pool)),
 		LocalPortOnly: cfg.LocalPortOnly,

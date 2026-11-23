@@ -3,6 +3,7 @@ package httpapi
 
 import (
 	"context"
+	"course3/apps/api/internal/ai"
 	"course3/apps/api/internal/availability"
 	"course3/apps/api/internal/documents"
 	"course3/apps/api/internal/tasks"
@@ -17,6 +18,7 @@ type ReadinessChecker interface {
 }
 
 type Options struct {
+	AI           *ai.Service
 	Text         *documents.TextService
 	Work         *tasks.WorkService
 	Availability *availability.Service
@@ -48,6 +50,9 @@ func New(readiness ReadinessChecker, logger *slog.Logger, spec []byte, options O
 	mux.HandleFunc("GET /swagger/", a.localOnly(a.swagger))
 	mux.HandleFunc("GET /metrics", a.localOnly(a.metrics))
 	if options.Identity != nil {
+		if options.AI != nil {
+			mux.HandleFunc("POST /v1/tasks/{task}/analyses", a.guard(a.analyze))
+		}
 		if options.Work != nil {
 			mux.HandleFunc("POST /v1/work-logs", a.guard(a.recordWork))
 		}

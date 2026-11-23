@@ -33,6 +33,9 @@ services:
       # Safe only while ports remains bound to 127.0.0.1 below.
       LOCAL_PORT_ONLY: 'true'
       DATABASE_URL: postgres://${POSTGRES_USER:-y}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-y}?sslmode=disable
+      GIGACHAT_AUTH_KEY: ${GIGACHAT_AUTH_KEY:-}
+      GIGACHAT_SCOPE: ${GIGACHAT_SCOPE:-GIGACHAT_API_PERS}
+      GIGACHAT_MODEL: ${GIGACHAT_MODEL:-GigaChat}
       FILES_DIR: /data/documents
       WEB_ORIGIN: ${WEB_ORIGIN:-https://localhost:8443}
       DB_TIMEOUT: 2s
