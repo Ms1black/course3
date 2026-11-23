@@ -894,6 +894,47 @@ paths:
                   text: {type: string}
         default:
           $ref: '#/components/responses/Error'
+  /v1/tasks/{task}/analyses:
+    post:
+      operationId: analyzeTask
+      summary: Request a GigaChat draft using task text or one parsed document
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: task
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                document_id: {type: string, format: uuid}
+      responses:
+        '201':
+          description: Draft saved for review
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status, draft]
+                properties:
+                  id: {type: string, format: uuid}
+                  status: {type: string, enum: [review]}
+                  draft: {type: string}
+        '403':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
 components:
   securitySchemes:
     bearerAuth:

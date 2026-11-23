@@ -12,7 +12,7 @@ Y-010,E2 Task Core,CRUD tasks/subtasks + категории/дедлайны/в�
 Y-011,E2 Task Core,"Регулярная доступность, busy blocks, preferences",6,Y-010,спортивные/сон/поездки блокируют планирование,DONE
 Y-012,E2 Task Core,"Work logs, завершение и адаптивная корректировка оценок",6,Y-010,фактическое время учтено; outlier не ломает прогноз,DONE
 Y-013,E3 Documents & AI,"Локальное хранение, PDF text extraction",5,"Y-009,Y-010",разбор текстового PDF; image-only маркируется unsupported,DONE
-Y-014,E3 Documents & AI,AI provider interface + реальный облачный адаптер,6,"Y-005,Y-013",реальный запрос и лимит/timeout; нет отправки без consent,TODO
+Y-014,E3 Documents & AI,AI provider interface + реальный облачный адаптер,6,"Y-005,Y-013",реальный запрос и лимит/timeout; нет отправки без consent,IN_PROGRESS
 Y-015,E3 Documents & AI,Structured output validation + review/edit/approve,7,"Y-014,Y-010",невалидный ответ не утверждается; ручная правка сохраняется,TODO
 Y-016,E4 Scheduling,"Interval engine: timezone, recurrence, busy/rest, 5-min rule",8,Y-011,"нет overlap, DST и границы суток покрыты тестами",TODO
 Y-017,E4 Scheduling,"Constraint scheduler: dependencies, capacity, priority, deadlines",10,"Y-016,Y-015",план выполним или явный infeasible result,TODO

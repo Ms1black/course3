@@ -10,6 +10,7 @@ import (
 )
 
 type Config struct {
+	GigaKey, GigaScope, GigaModel        string
 	HTTPAddr, DatabaseURL                string
 	DBTimeout, ShutdownTimeout           time.Duration
 	OpenAPIPath                          string
@@ -95,6 +96,20 @@ func Load() (Config, error) {
 		if e != nil || c.SessionTTL < time.Minute || c.SessionTTL > 30*24*time.Hour {
 			return c, fmt.Errorf("SESSION_TTL must be 1m..720h")
 		}
+	}
+	c.GigaKey = os.Getenv("GIGACHAT_AUTH_KEY")
+	c.GigaScope = os.Getenv("GIGACHAT_SCOPE")
+	c.GigaModel = os.Getenv("GIGACHAT_MODEL")
+	if c.GigaScope == "" {
+		c.GigaScope = "GIGACHAT_API_PERS"
+	}
+	switch c.GigaScope {
+	case "GIGACHAT_API_PERS", "GIGACHAT_API_B2B", "GIGACHAT_API_CORP":
+	default:
+		return c, fmt.Errorf("invalid GIGACHAT_SCOPE")
+	}
+	if c.GigaModel == "" {
+		c.GigaModel = "GigaChat"
 	}
 	return c, nil
 }
