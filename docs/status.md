@@ -29,7 +29,8 @@ HTTP-адаптер, сервис готовности и PostgreSQL-инфра�
 | Y-008 | **DONE**: cookie/Bearer, CSRF, guard, TTL, ротация, logout, Keychain package | PostgreSQL-интеграция и Keychain тест на macOS CI прошли; полный iOS/device test отдельно Y-021 |
 | Y-009 | **DONE**: лимит PDF, сигнатура, UUID storage, ACL, согласие/отзыв | PostgreSQL/HTTP интеграция прошла; извлечение текста отдельно Y-013 |
 | Y-010 | **DONE**: CRUD задач/подзадач, If-Match/409, архивирование, зависимости | PostgreSQL/HTTP lifecycle, гонка версий, tenant scoping и сохранение истории прошли в CI |
-| Y-011–Y-024 | Не реализованы | Availability/work logs → AI → planner → web/iOS → E2E |
+| Y-011 | Реализованы настройки, недельные правила и разовая занятость | Ожидается CI с PostgreSQL |
+| Y-012–Y-024 | Не реализованы | Availability/work logs → AI → planner → web/iOS → E2E |
 | Y-025 | Request ID, таймауты, приватные логи, счётчики | Полные error/latency metrics и проверка всех будущих модулей |
 | Y-026 | Не реализована | Бэкапы БД+файлов и реальный restore drill |
 | Y-027 | Начальная CI и инструкции | Final CI, security gate, реальный device test |
