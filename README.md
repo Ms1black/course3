@@ -143,3 +143,15 @@ DELETE архивирует записи и скрывает их из API, со
 Для GigaChat заполните GIGACHAT_AUTH_KEY в infrastructure/.env и пересоздайте контейнер API. GIGACHAT_SCOPE по умолчанию GIGACHAT_API_PERS, модель задаётся GIGACHAT_MODEL. Среда API должна доверять цепочкам сертификатов обоих адресов GigaChat. После выдачи согласия через PUT /v1/consent/ai отправьте POST /v1/tasks/{task}/analyses с {} для текста задачи или {"document_id":"…"} для уже разобранного PDF. Возвращается текстовый черновик. Отправка может расходовать квоту провайдера.
 
 Черновик доступен через GET /v1/analyses/{id}. Ответ содержит valid, draft, version и task_version. Для правки отправьте PATCH с If-Match (версия анализа в кавычках) и {"subtasks":[{"title":"Прочитать главу","estimated_minutes":30}]}. Для утверждения отправьте POST /v1/analyses/{id}/approve с новой версией анализа в If-Match и текущей task_version в JSON. Утверждение добавляет подзадачи и сохраняет существующие.
+
+### Локальный веб-клиент
+
+Запустите API и PostgreSQL по инструкции выше. Для веб-клиента нужны Node.js 22.12+ и доверенный браузером TLS-сертификат для `localhost`. В `apps/web` выполните:
+
+```sh
+npm ci
+npm run build
+WEB_CERT=/path/to/localhost.pem WEB_KEY=/path/to/localhost.key npm run preview
+```
+
+Откройте `https://localhost:8443`. Веб-сервер слушает loopback и проксирует `/v1` на локальный API на порту 8080. Адрес страницы должен совпадать с `WEB_ORIGIN` бэкенда. Для разработки есть `npm run dev` с теми же переменными сертификата. Офлайн-перезагрузка работает в production-сборке после первого посещения онлайн. При выходе сохранённый на этом устройстве план удаляется.
