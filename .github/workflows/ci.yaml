@@ -124,7 +124,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm ci && npm run build && npx playwright-core install --with-deps chromium
+      - run: npm ci && npm run build
         working-directory: apps/web
       - name: Browser lifecycle with the real API
         working-directory: apps/web
@@ -135,7 +135,7 @@ jobs:
           docker compose -f ../../infrastructure/compose.yaml up -d --build --wait api
           npm run preview > "$RUNNER_TEMP/web.log" 2>&1 &
           for i in $(seq 1 30); do curl -ksf https://localhost:8443/ && break; sleep 1; done
-          npm run test:e2e
+          CHROMIUM_PATH="$(command -v google-chrome)" npm run test:e2e
   native-keychain:
     timeout-minutes: 10
     runs-on: macos-latest
