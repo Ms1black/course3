@@ -6,12 +6,15 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type Repository struct{ db *pgxpool.Pool }
+type Database interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+	QueryRow(context.Context, string, ...any) pgx.Row
+}
+type Repository struct{ db Database }
 
-func New(db *pgxpool.Pool) *Repository { return &Repository{db} }
+func New(db Database) *Repository { return &Repository{db} }
 
 var unavailable = errors.New("availability storage unavailable")
 

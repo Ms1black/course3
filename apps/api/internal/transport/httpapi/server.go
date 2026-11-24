@@ -6,6 +6,7 @@ import (
 	"course3/apps/api/internal/ai"
 	"course3/apps/api/internal/availability"
 	"course3/apps/api/internal/documents"
+	"course3/apps/api/internal/planner"
 	"course3/apps/api/internal/tasks"
 	"log/slog"
 	"net/http"
@@ -22,6 +23,7 @@ type Options struct {
 	AI           *ai.Service
 	Text         *documents.TextService
 	Work         *tasks.WorkService
+	Planner      planner.Store
 	Availability *availability.Service
 	// LocalPortOnly permits container traffic; the host port must bind to loopback.
 	LocalPortOnly  bool
@@ -61,6 +63,11 @@ func New(readiness ReadinessChecker, logger *slog.Logger, spec []byte, options O
 		}
 		if options.Work != nil {
 			mux.HandleFunc("POST /v1/work-logs", a.guard(a.recordWork))
+		}
+		if options.Planner != nil {
+			for _, route := range []string{"POST /v1/plans/proposals", "GET /v1/plans/proposals/{id}", "POST /v1/plans/proposals/{id}/approve", "GET /v1/plans/current", "POST /v1/replans/proposals", "POST /v1/replans/proposals/{id}/approve"} {
+				mux.HandleFunc(route, a.guard(a.plan))
+			}
 		}
 		if options.Availability != nil {
 			mux.HandleFunc("GET /v1/preferences", a.guard(a.preferences))

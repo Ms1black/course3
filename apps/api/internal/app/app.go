@@ -14,6 +14,7 @@ import (
 	"course3/apps/api/internal/documents/local"
 	"course3/apps/api/internal/documents/poppler"
 	docpg "course3/apps/api/internal/documents/postgres"
+	plannerpg "course3/apps/api/internal/planner/postgres"
 	"course3/apps/api/internal/tasks"
 	taskpg "course3/apps/api/internal/tasks/postgres"
 	"crypto/tls"
@@ -52,6 +53,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		provider = gigachat.New(cfg.GigaKey, cfg.GigaScope, cfg.GigaModel)
 	}
 	handler := httpapi.New(health.New(pool, cfg.DBTimeout), logger, spec, httpapi.Options{
+		Planner:       plannerpg.Repository{DB: pool},
 		Reviews:       aipg.New(pool),
 		AI:            ai.New(aipg.New(pool), provider, cfg.GigaModel),
 		Work:          tasks.NewWorkService(taskRepo),
