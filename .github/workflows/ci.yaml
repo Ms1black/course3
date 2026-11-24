@@ -116,6 +116,26 @@ jobs:
         working-directory: apps/api
         env:
           TEST_DATABASE_URL: postgres://y@127.0.0.1:5432/y_test?sslmode=disable
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && npm run build
+        working-directory: apps/web
+      - name: Browser lifecycle with the real API
+        working-directory: apps/web
+        run: |
+          export POSTGRES_PASSWORD=$(openssl rand -hex 24)
+          export WEB_CERT="$RUNNER_TEMP/web.pem" WEB_KEY="$RUNNER_TEMP/web.key"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -keyout "$WEB_KEY" -out "$WEB_CERT"
+          docker compose -f ../../infrastructure/compose.yaml up -d --build --wait api
+          npm run preview > "$RUNNER_TEMP/web.log" 2>&1 &
+          for i in $(seq 1 30); do curl -ksf https://localhost:8443/ && break; sleep 1; done
+          CHROMIUM_PATH="$(command -v google-chrome)" npm run test:e2e
   native-keychain:
     timeout-minutes: 10
     runs-on: macos-latest
@@ -125,11 +145,12 @@ jobs:
         working-directory: apps/ios/SessionKit
   foundation:
     if: always()
-    needs: [layout, api, contract, stack, identity-integration, native-keychain]
+    needs: [layout, api, contract, stack, identity-integration, native-keychain, web]
     runs-on: ubuntu-latest
     steps:
       - name: Require every foundation check
         env:
+          WEB: ${{ needs.web.result }}
           LAYOUT: ${{ needs.layout.result }}
           API: ${{ needs.api.result }}
           CONTRACT: ${{ needs.contract.result }}
@@ -137,6 +158,7 @@ jobs:
           KEYCHAIN: ${{ needs.native-keychain.result }}
           IDENTITY: ${{ needs.identity-integration.result }}
         run: |
+          test "$WEB" = success
           test "$LAYOUT" = success
           test "$API" = success
           test "$CONTRACT" = success

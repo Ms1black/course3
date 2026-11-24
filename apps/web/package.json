@@ -1,0 +1,27 @@
+{
+  "name": "y-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build && node offline.mjs",
+    "preview": "vite preview",
+    "test:e2e": "node e2e.mjs"
+  },
+  "dependencies": {
+    "react": "19.2.5",
+    "react-dom": "19.2.5"
+  },
+  "overrides": {
+    "rollup": "4.59.0",
+    "esbuild": "0.25.5"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "playwright-core": "1.59.1",
+    "typescript": "5.9.3",
+    "vite": "7.0.0"
+  }
+}
