@@ -7,6 +7,7 @@ import (
 	"course3/apps/api/internal/availability"
 	"course3/apps/api/internal/calendar"
 	"course3/apps/api/internal/documents"
+	"course3/apps/api/internal/pet"
 	"course3/apps/api/internal/planner"
 	"course3/apps/api/internal/tasks"
 	"log/slog"
@@ -20,6 +21,7 @@ type ReadinessChecker interface {
 }
 
 type Options struct {
+	Pet          *pet.Service
 	Calendar     calendar.Store
 	Reviews      ai.Reviews
 	AI           *ai.Service
@@ -63,6 +65,10 @@ func New(readiness ReadinessChecker, logger *slog.Logger, spec []byte, options O
 		}
 		if options.AI != nil {
 			mux.HandleFunc("POST /v1/tasks/{task}/analyses", a.guard(a.analyze))
+		}
+		if options.Pet != nil {
+			mux.HandleFunc("GET /v1/pet", a.guard(a.pet))
+			mux.HandleFunc("POST /v1/pet/actions", a.guard(a.pet))
 		}
 		if options.Work != nil {
 			mux.HandleFunc("POST /v1/work-logs", a.guard(a.recordWork))
