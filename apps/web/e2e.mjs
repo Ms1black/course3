@@ -2,7 +2,7 @@
 import { chromium } from "playwright-core";
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
-const origin = "https://localhost:8443";
+const origin = "https://localhost:" + (process.env.TEST_WEB_PORT ?? "8443");
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
   args: ["--ignore-certificate-errors"],
@@ -108,7 +108,12 @@ try {
   assert.equal(await page.getByRole("button").count(), 0);
   assert.match(await page.locator("ol").innerText(), /Глава 1/);
   await context.setOffline(false);
+  const secondTab = await context.newPage();
+  await secondTab.goto(origin + "/calendar");
+  await secondTab.getByRole("heading", {name: "Утверждённый план"}).waitFor();
   await button("Выйти").click();
+  await secondTab.getByRole("button", {name: "Войти", exact: true}).waitFor();
+  assert.equal(await secondTab.locator("ol").count(), 0);
   await button("Войти").waitFor();
   assert.equal(
     await page.evaluate(() => localStorage.getItem("y.approved-plan.v1")),

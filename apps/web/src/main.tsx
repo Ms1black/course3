@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { api, Failure, form, session, useAction, type Me } from "./api";
 import { Calendar, forget, saved } from "./calendar";
@@ -12,7 +12,11 @@ function App() {
     [note, setNote] = useState("");
   const { error, busy, run } = useAction();
   const path = location.pathname;
+  const generation = useRef(0);
+  const logoutKey = "y.logout";
   function clear() {
+    generation.current++;
+    setLoading(false);
     setSetup(false);
     setNote("");
     session("");
@@ -21,16 +25,19 @@ function App() {
     setOffline(false);
   }
   async function restore() {
+    const version = ++generation.current;
     setLoading(true);
     try {
       const me = await api<Me>("me");
+      if (version !== generation.current) return;
       if (saved()?.owner !== me.id) forget();
       session(me.csrf_token);
       setOwner(me.id);
       setOffline(false);
       setNote("");
     } catch (e) {
-      if (e instanceof TypeError) {
+      if (version !== generation.current) return;
+      if (e instanceof TypeError && !navigator.onLine) {
         setOffline(true);
         setOwner(saved()?.owner ?? "");
         setNote("Нет связи с сервером.");
@@ -41,7 +48,7 @@ function App() {
         setOwner("");
       }
     } finally {
-      setLoading(false);
+      if (version === generation.current) setLoading(false);
     }
   }
   useEffect(() => {
@@ -49,11 +56,20 @@ function App() {
     const disconnected = () => {
       setOffline(true);
     };
-    window.addEventListener("session-ended", clear);
+    const ended = () => {
+      clear();
+      localStorage.setItem(logoutKey, crypto.randomUUID());
+    };
+    const storage = (event: StorageEvent) => {
+      if (event.key === logoutKey || event.key === null) clear();
+    };
+    window.addEventListener("storage", storage);
+    window.addEventListener("session-ended", ended);
     window.addEventListener("online", restore);
     window.addEventListener("offline", disconnected);
     return () => {
-      window.removeEventListener("session-ended", clear);
+      window.removeEventListener("storage", storage);
+      window.removeEventListener("session-ended", ended);
       window.removeEventListener("online", restore);
       window.removeEventListener("offline", disconnected);
     };
@@ -117,7 +133,7 @@ function App() {
               onClick={() =>
                 run(async () => {
                   await api("auth/logout", "POST");
-                  clear();
+                  window.dispatchEvent(new Event("session-ended"));
                 })
               }
             >

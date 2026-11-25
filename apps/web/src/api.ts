@@ -79,6 +79,7 @@ export async function api<T>(
     headers,
     body: data,
     credentials: "same-origin",
+    redirect: "error",
     cache: "no-store",
   });
   if (!res.ok) {
