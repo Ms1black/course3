@@ -17,6 +17,16 @@ import SwiftUI
     try? message.write(to: dir.appendingPathComponent("result"), atomically: true, encoding: .utf8)
   }
   @MainActor func check() async throws {
+    let request = ScheduleRequest.disruption(
+      start: Date(timeIntervalSince1970: 0), end: Date(timeIntervalSince1970: 3600))
+    guard request.route == "replans/proposals",
+      request.body == [
+        "disruption": ["start_at": "1970-01-01T00:00:00Z", "end_at": "1970-01-01T01:00:00Z"]
+      ],
+      ScheduleRequest.plan.route == "plans/proposals", ScheduleRequest.plan.body == nil
+    else {
+      throw APIError(status: 0, message: "schedule request contract mismatch")
+    }
     let api = try API("https://fixture.invalid")
     try api.vault.save(UUID().uuidString)
     defer {

@@ -325,7 +325,25 @@ struct Schedule: View {
   @State private var confirmExport = false
   @State private var syncMessage = ""
   @State var proposal: Plan?
-  @State var key = UUID().uuidString
+  @State private var busyStart = Date()
+  @State private var busyEnd = Date().addingTimeInterval(3600)
+  @State private var pendingRequest: ScheduleRequest?
+  @State private var key = UUID().uuidString
+  @State private var proposalRoute = "plans/proposals"
+  func generate(_ request: ScheduleRequest) async throws {
+    if pendingRequest != request {
+      key = UUID().uuidString
+      pendingRequest = request
+    }
+    proposal = nil
+    let p: Plan = try await api.request(
+      request.route, "POST", body: request.body,
+      headers: ["Idempotency-Key": key])
+    pendingRequest = nil
+    proposalRoute = request.route
+    proposal = p
+    try await labels(p.blocks + p.removed)
+  }
   @State var names: [String: String] = [:]
   func labels(_ blocks: [Block]) async throws {
     struct Sub: Decodable { let subtask: Item }
@@ -384,14 +402,20 @@ struct Schedule: View {
             if !syncMessage.isEmpty { Text(syncMessage) }
           }
           Button("Рассчитать план") {
-            Task {
-              await session.perform {
-                let p: Plan = try await api.request(
-                  "plans/proposals", "POST", headers: ["Idempotency-Key": key])
-                proposal = p
-                key = UUID().uuidString
-                try await labels(p.blocks + p.removed)
-              }
+            Task { await session.perform { try await generate(.plan) } }
+          }
+          if current != nil {
+            DisclosureGroup("Изменилась доступность") {
+              DatePicker("Занят с", selection: $busyStart)
+              DatePicker("До", selection: $busyEnd)
+              if busyEnd <= busyStart { Text("Конец интервала должен быть позже начала.") }
+              Button("Предложить перепланирование") {
+                Task {
+                  await session.perform {
+                    try await generate(.disruption(start: busyStart, end: busyEnd))
+                  }
+                }
+              }.disabled(busyEnd <= busyStart)
             }
           }
           if let p = proposal {
@@ -403,7 +427,7 @@ struct Schedule: View {
               Button("Утвердить план") {
                 Task {
                   await session.perform {
-                    current = try await api.request("plans/proposals/\(p.id)/approve", "POST")
+                    current = try await api.request("\(proposalRoute)/\(p.id)/approve", "POST")
                     proposal = nil
                     try await load()
                   }
