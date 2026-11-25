@@ -8,7 +8,7 @@ root=${BACKUP_DIR:-backups}
 mkdir -p "$root"
 stage=$(mktemp -d "$root/.partial.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
-pg_dump -Fc --no-owner --no-acl -f "$stage/database.dump"
+pg_dump --exclude-table-data=public.sessions --exclude-table-data=public.ai_consents -Fc --no-owner --no-acl -f "$stage/database.dump"
 # Files are immutable UUID objects created before the metadata transaction commits.
 mkdir "$stage/files"
 for file in "$FILES_DIR"/*; do

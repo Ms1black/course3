@@ -19,8 +19,19 @@ WITH u AS (INSERT INTO users(email,password_hash) VALUES('restore@example.test',
 t AS (INSERT INTO tasks(user_id,title) SELECT id,'Restore drill' FROM u RETURNING id,user_id)
 INSERT INTO documents(user_id,task_id,filename_display,storage_key,media_type,size_bytes,sha256)
 SELECT user_id,id,'fixture.pdf','$key','application/pdf',$size,decode('$hash','hex') FROM t;
+INSERT INTO sessions(user_id,token_hash,expires_at) SELECT id,decode(repeat('ab',32),'hex'),now()+interval '1 hour' FROM users;
+INSERT INTO ai_consents(user_id,granted_at) SELECT id,now() FROM users;
 SQL
 backup=$("$base/backup.sh")
+if pg_restore --list "$backup/database.dump" | grep -E ' TABLE DATA public (sessions|ai_consents) '; then exit 1; fi
+# Exercise backward compatibility with a snapshot containing both tables.
+legacy="$tmp/legacy"
+mkdir "$legacy"
+cp -R "$backup/files" "$legacy/"
+pg_dump -Fc -f "$legacy/database.dump"
+(cd "$legacy" && shasum -a 256 database.dump > SHA256SUMS)
+PGDATABASE=legacy_restored FILES_DIR="$tmp/legacy-files" "$base/restore.sh" "$legacy"
+[[ $(PGDATABASE=legacy_restored psql -XAtc 'SELECT (SELECT count(*) FROM sessions)+(SELECT count(*) FROM ai_consents)') == 0 ]]
 export PGDATABASE=restored FILES_DIR="$tmp/restored-files"
 "$base/restore.sh" "$backup"
 [[ $(psql -XAtc "SELECT count(*) FROM tasks t JOIN documents d ON t.id=d.task_id WHERE t.title='Restore drill'") == 1 ]]
