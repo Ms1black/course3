@@ -30,8 +30,8 @@ struct Analysis: Decodable {
   let valid: Bool
   let version, taskVersion: Int
 }
-struct Block: Decodable { let startAt, endAt, subtaskId: String }
-struct Plan: Decodable {
+struct Block: Codable { let startAt, endAt, subtaskId: String }
+struct Plan: Codable {
   let id, status: String
   let blocks, added, removed: [Block]
   let deficitMinutes: Int

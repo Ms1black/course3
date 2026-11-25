@@ -101,3 +101,21 @@ func TestReadinessTimeout(t *testing.T) {
 		t.Fatalf("got %d", w.Code)
 	}
 }
+
+func TestErrorAndDurationMetrics(t *testing.T) {
+	h := New(health.New(fakeDB{errors.New("unavailable")}, time.Second), slog.New(slog.NewTextHandler(io.Discard, nil)), nil, Options{})
+	var w *httptest.ResponseRecorder
+	for _, url := range []string{"/missing", "/readyz", "/metrics"} {
+		w = httptest.NewRecorder()
+		r := httptest.NewRequest("GET", url, nil)
+		r.RemoteAddr = "127.0.0.1:1234"
+		h.ServeHTTP(w, r)
+	}
+	var metrics map[string]uint64
+	if json.Unmarshal(w.Body.Bytes(), &metrics) != nil || metrics["completed"] != 2 || metrics["server_errors"] != 1 || metrics["client_errors"] != 1 {
+		t.Fatal(w.Body.String())
+	}
+	if _, ok := metrics["duration_us_total"]; !ok {
+		t.Fatal("missing duration")
+	}
+}

@@ -10,6 +10,7 @@ import (
 	authpg "course3/apps/api/internal/auth/postgres"
 	"course3/apps/api/internal/availability"
 	availabilitypg "course3/apps/api/internal/availability/postgres"
+	calendarpg "course3/apps/api/internal/calendar/postgres"
 	"course3/apps/api/internal/documents"
 	"course3/apps/api/internal/documents/local"
 	"course3/apps/api/internal/documents/poppler"
@@ -53,6 +54,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		provider = gigachat.New(cfg.GigaKey, cfg.GigaScope, cfg.GigaModel)
 	}
 	handler := httpapi.New(health.New(pool, cfg.DBTimeout), logger, spec, httpapi.Options{
+		Calendar:      calendarpg.Repository{DB: pool},
 		Planner:       plannerpg.Repository{DB: pool},
 		Reviews:       aipg.New(pool),
 		AI:            ai.New(aipg.New(pool), provider, cfg.GigaModel),
