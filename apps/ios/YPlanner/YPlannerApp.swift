@@ -61,6 +61,7 @@ struct Root: View {
             Schedule(api: api, today: true).tabItem { Label("Сегодня", systemImage: "sun.max") }
             TaskList(api: api).tabItem { Label("Задачи", systemImage: "list.bullet") }
             Schedule(api: api, today: false).tabItem { Label("Календарь", systemImage: "calendar") }
+            Profile(api: api).tabItem { Label("Профиль", systemImage: "person.crop.circle") }
           }
         }
       } else {
@@ -134,13 +135,10 @@ struct TaskList: View {
   @State var rows: [TaskInfo] = []
   @State var title = ""
   @State var details = ""
-  @State var consent = false
   func load() async throws {
     let page: TaskPage = try await api.request("tasks")
     rows = page.items
-    struct Consent: Decodable { let allowed: Bool }
-    let value: Consent = try await api.request("consent/ai")
-    consent = value.allowed
+
   }
   var body: some View {
     NavigationStack {
@@ -162,31 +160,6 @@ struct TaskList: View {
         }
         Section("Задачи") {
           ForEach(rows) { row in NavigationLink(row.title) { Detail(api: api, id: row.id) } }
-        }
-        Section("Аккаунт") {
-          Toggle(
-            "Разрешаю отправку текста в GigaChat",
-            isOn: Binding(
-              get: { consent },
-              set: { allowed in
-                Task {
-                  await session.perform {
-                    let _: Empty = try await api.request(
-                      "consent/ai", "PUT", body: ["allowed": allowed])
-                    consent = allowed
-                  }
-                }
-              }))
-          Button("Выйти") {
-            Task {
-              await session.perform {
-                let _: Empty = try await api.request("auth/logout", "POST")
-                api.clearPlan()
-                try api.vault.clear()
-                session.client = nil
-              }
-            }
-          }
         }
       }.navigationTitle("Задачи").task { await session.perform { try await load() } }.refreshable {
         await session.perform { try await load() }
