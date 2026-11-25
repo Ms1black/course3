@@ -2,6 +2,8 @@ package tests
 
 import (
 	"context"
+	cal "course3/apps/api/internal/calendar"
+	syncpg "course3/apps/api/internal/calendar/postgres"
 	p "course3/apps/api/internal/planner"
 	pg "course3/apps/api/internal/planner/postgres"
 	"errors"
@@ -48,6 +50,18 @@ func TestPlannerRevisionLifecycle(t *testing.T) {
 	if _, e = repo.Approve(c, o, stale.ID); !errors.Is(e, p.ErrConflict) {
 		t.Fatal(e)
 	}
+	calendar := syncpg.Repository{DB: db}
+	events, err := calendar.Manifest(c, o, v.ID)
+	must(err)
+	if len(events) != 1 || events[0].Remove {
+		t.Fatal(events)
+	}
+	if _, err = calendar.Manifest(c, "00000000-0000-0000-0000-000000000000", v.ID); !errors.Is(err, cal.ErrConflict) {
+		t.Fatal("foreign export", err)
+	}
+	result := []cal.Result{{Block: events[0].Block, Status: "synced", Event: "fixture-event", Calendar: "fixture-calendar"}}
+	must(calendar.Record(c, o, v.ID, result))
+	must(calendar.Record(c, o, v.ID, result))
 	q := p.Request{Disruption: &p.Period{Start: v.Blocks[0].Start, End: v.Blocks[0].End.Add(time.Hour)}}
 	change, e := repo.Create(c, o, "change", q)
 	must(e)
@@ -65,6 +79,19 @@ func TestPlannerRevisionLifecycle(t *testing.T) {
 	must(e)
 	if current.ID != change.ID {
 		t.Fatal(current)
+	}
+	if _, err = calendar.Manifest(c, o, v.ID); !errors.Is(err, cal.ErrConflict) {
+		t.Fatal("stale export", err)
+	}
+	events, err = calendar.Manifest(c, o, change.ID)
+	must(err)
+	if len(events) != 2 {
+		t.Fatal(events)
+	}
+	for _, event := range events {
+		if event.Remove {
+			must(calendar.Record(c, o, change.ID, []cal.Result{{Block: event.Block, Status: "removed"}}))
+		}
 	}
 	old, e := repo.Get(c, o, v.ID)
 	must(e)

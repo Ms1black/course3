@@ -13,5 +13,5 @@ func (a *api) swagger(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) metrics(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]uint64{"requests": a.requests.Load(), "panics": a.failures.Load()})
+	writeJSON(w, http.StatusOK, map[string]uint64{"requests": a.requests.Load(), "panics": a.failures.Load(), "completed": a.completed.Load(), "client_errors": a.clientErrors.Load(), "server_errors": a.serverErrors.Load(), "duration_us_total": a.durationMicros.Load()})
 }

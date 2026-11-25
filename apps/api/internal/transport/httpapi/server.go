@@ -5,6 +5,7 @@ import (
 	"context"
 	"course3/apps/api/internal/ai"
 	"course3/apps/api/internal/availability"
+	"course3/apps/api/internal/calendar"
 	"course3/apps/api/internal/documents"
 	"course3/apps/api/internal/planner"
 	"course3/apps/api/internal/tasks"
@@ -19,6 +20,7 @@ type ReadinessChecker interface {
 }
 
 type Options struct {
+	Calendar     calendar.Store
 	Reviews      ai.Reviews
 	AI           *ai.Service
 	Text         *documents.TextService
@@ -36,12 +38,13 @@ type Options struct {
 }
 
 type api struct {
-	readiness ReadinessChecker
-	logger    *slog.Logger
-	spec      []byte
-	options   Options
-	requests  atomic.Uint64
-	failures  atomic.Uint64
+	readiness                                             ReadinessChecker
+	logger                                                *slog.Logger
+	spec                                                  []byte
+	options                                               Options
+	requests                                              atomic.Uint64
+	failures                                              atomic.Uint64
+	clientErrors, serverErrors, completed, durationMicros atomic.Uint64
 }
 
 func New(readiness ReadinessChecker, logger *slog.Logger, spec []byte, options Options) http.Handler {
@@ -63,6 +66,10 @@ func New(readiness ReadinessChecker, logger *slog.Logger, spec []byte, options O
 		}
 		if options.Work != nil {
 			mux.HandleFunc("POST /v1/work-logs", a.guard(a.recordWork))
+		}
+		if options.Calendar != nil {
+			mux.HandleFunc("POST /v1/calendar-exports", a.guard(a.calendar))
+			mux.HandleFunc("POST /v1/calendar-sync-results", a.guard(a.calendar))
 		}
 		if options.Planner != nil {
 			for _, route := range []string{"POST /v1/plans/proposals", "GET /v1/plans/proposals/{id}", "POST /v1/plans/proposals/{id}/approve", "GET /v1/plans/current", "POST /v1/replans/proposals", "POST /v1/replans/proposals/{id}/approve"} {

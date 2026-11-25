@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 @MainActor final class Session: ObservableObject {
   @Published var client: API?
+  @Published var offline: OfflinePlan?
   @Published var busy = false
   @Published var error: String?
   func perform(_ action: @escaping () async throws -> Void) async {
@@ -11,10 +12,16 @@ import UniformTypeIdentifiers
     defer { busy = false }
     do { try await action() } catch {
       if let failure = error as? APIError, failure.status == 401 {
+        client?.clearPlan()
+        offline = nil
         try? client?.vault.clear()
         client = nil
       }
-      self.error = error.localizedDescription
+      if offlineError(error), let snapshot = client?.cachedPlan() {
+        offline = snapshot
+      } else {
+        self.error = error.localizedDescription
+      }
     }
   }
 }
@@ -31,10 +38,30 @@ struct Root: View {
   var body: some View {
     Group {
       if let api = session.client {
-        TabView {
-          Schedule(api: api, today: true).tabItem { Label("Сегодня", systemImage: "sun.max") }
-          TaskList(api: api).tabItem { Label("Задачи", systemImage: "list.bullet") }
-          Schedule(api: api, today: false).tabItem { Label("Календарь", systemImage: "calendar") }
+        if let snapshot = session.offline {
+          List {
+            Text("Без сети · только чтение").font(.headline)
+            Text("Сохранено " + snapshot.savedAt.formatted())
+            ForEach(snapshot.plan.blocks, id: \.startAt) { b in
+              Text(
+                (snapshot.names[b.subtaskId] ?? b.subtaskId) + " · "
+                  + (instant(b.startAt)?.formatted() ?? b.startAt))
+            }
+            Button("Проверить соединение") {
+              Task {
+                await session.perform {
+                  let _: RecordID = try await api.request("me")
+                  session.offline = nil
+                }
+              }
+            }
+          }
+        } else {
+          TabView {
+            Schedule(api: api, today: true).tabItem { Label("Сегодня", systemImage: "sun.max") }
+            TaskList(api: api).tabItem { Label("Задачи", systemImage: "list.bullet") }
+            Schedule(api: api, today: false).tabItem { Label("Календарь", systemImage: "calendar") }
+          }
         }
       } else {
         NavigationStack {
@@ -92,7 +119,10 @@ struct Root: View {
         return
       }
       await session.perform {
-        let _: RecordID = try await api.request("me")
+        do { let _: RecordID = try await api.request("me") } catch {
+          guard offlineError(error), let cache = api.cachedPlan() else { throw error }
+          session.offline = cache
+        }
         session.client = api
       }
     }
@@ -151,6 +181,7 @@ struct TaskList: View {
             Task {
               await session.perform {
                 let _: Empty = try await api.request("auth/logout", "POST")
+                api.clearPlan()
                 try api.vault.clear()
                 session.client = nil
               }
@@ -291,6 +322,8 @@ struct Schedule: View {
   let api: API, today: Bool
   @EnvironmentObject var session: Session
   @State var current: Plan?
+  @State private var confirmExport = false
+  @State private var syncMessage = ""
   @State var proposal: Plan?
   @State var key = UUID().uuidString
   @State var names: [String: String] = [:]
@@ -308,7 +341,11 @@ struct Schedule: View {
       let p: Plan = try await api.request("plans/current")
       current = p
       try await labels(p.blocks)
-    } catch let e as APIError where e.status == 404 { current = nil }
+      try api.savePlan(OfflinePlan(plan: p, names: names, savedAt: Date()))
+    } catch let e as APIError where e.status == 404 {
+      current = nil
+      api.clearPlan()
+    }
   }
   func blocks(_ rows: [Block]) -> some View {
     ForEach(rows, id: \.startAt) { b in
@@ -328,6 +365,24 @@ struct Schedule: View {
         }
         if rows.isEmpty { Text("Запланированных блоков нет.") } else { blocks(rows) }
         if !today {
+          if let plan = current {
+            Button("Экспорт в Apple Calendar") { confirmExport = true }
+              .confirmationDialog(
+                "Применить изменения утверждённого плана в Apple Calendar?",
+                isPresented: $confirmExport
+              ) {
+                Button("Применить") {
+                  Task {
+                    await session.perform {
+                      syncMessage = "Ожидает синхронизации"
+                      try await exportCalendar(api, revision: plan.id)
+                      syncMessage = "Календарь обновлён"
+                    }
+                  }
+                }
+              }
+            if !syncMessage.isEmpty { Text(syncMessage) }
+          }
           Button("Рассчитать план") {
             Task {
               await session.perform {
@@ -350,6 +405,7 @@ struct Schedule: View {
                   await session.perform {
                     current = try await api.request("plans/proposals/\(p.id)/approve", "POST")
                     proposal = nil
+                    try await load()
                   }
                 }
               }
