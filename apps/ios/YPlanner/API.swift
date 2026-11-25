@@ -130,3 +130,21 @@ final class API {
     return doc.id
   }
 }
+
+enum ScheduleRequest: Equatable {
+  case plan
+  case disruption(start: Date, end: Date)
+  var route: String {
+    switch self {
+    case .plan: return "plans/proposals"
+    case .disruption: return "replans/proposals"
+    }
+  }
+  var body: [String: [String: String]]? {
+    guard case .disruption(let start, let end) = self else { return nil }
+    let format = ISO8601DateFormatter()
+    return [
+      "disruption": ["start_at": format.string(from: start), "end_at": format.string(from: end)]
+    ]
+  }
+}
