@@ -143,6 +143,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: swift test
         working-directory: apps/ios/SessionKit
+      - name: Build the iPhone application
+        run: xcodebuild -project apps/ios/YPlanner.xcodeproj -scheme YPlanner -destination 'generic/platform=iOS Simulator' build
   foundation:
     if: always()
     needs: [layout, api, contract, stack, identity-integration, native-keychain, web]
