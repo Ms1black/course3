@@ -19,7 +19,7 @@ Y-017,E4 Scheduling,"Constraint scheduler: dependencies, capacity, priority, dea
 Y-018,E4 Scheduling,"Plan revision, approval, replan disruption and idempotency",8,"Y-017,Y-012",история неизменна; подтверждение атомарно; нет дублей,DONE
 Y-019,E5 Clients,"React web: login/setup, today, tasks, upload+review",10,"Y-008,Y-010,Y-015",сквозной сценарий по HTTP; доступные сообщения ошибок,DONE
 Y-020,E5 Clients,"React calendar + approve/replan, caching of last plan",7,"Y-019,Y-018","план виден, подтверждается, последняя версия офлайн read-only",DONE
-Y-021,E5 Clients,"SwiftUI native auth, today/tasks/upload/review/schedule",16,"Y-008,Y-015,Y-018","на iPhone iOS18+ реальные API, не только mocks",TODO
+Y-021,E5 Clients,"SwiftUI native auth, today/tasks/upload/review/schedule",16,"Y-008,Y-015,Y-018","на iPhone iOS18+ реальные API, не только mocks",IN_PROGRESS
 Y-022,E5 Clients,"EventKit write/export, per-event mapping, permission/error UI",7,"Y-021,Y-018",события записаны после подтверждения; без дублей,TODO
 Y-023,E5 Clients,"SwiftUI cache, offline read-only; LAN TLS trust setup",6,Y-021,чтение кэша без сети; только защищённое соединение,TODO
 Y-024,E6 Hardening,API integration/security tests + critical E2E,8,"Y-018,Y-019,Y-021",8 критических сценариев проходят на тестовых данных,TODO
