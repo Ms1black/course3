@@ -61,6 +61,7 @@ struct Root: View {
             Schedule(api: api, today: true).tabItem { Label("Сегодня", systemImage: "sun.max") }
             TaskList(api: api).tabItem { Label("Задачи", systemImage: "list.bullet") }
             Schedule(api: api, today: false).tabItem { Label("Календарь", systemImage: "calendar") }
+            PetPage(api: api).tabItem { Label("Питомец", systemImage: "pawprint") }
             Profile(api: api).tabItem { Label("Профиль", systemImage: "person.crop.circle") }
           }
         }
@@ -295,6 +296,7 @@ struct Schedule: View {
   let api: API, today: Bool
   @EnvironmentObject var session: Session
   @State var current: Plan?
+  @State private var selectedDay = Date()
   @State private var confirmExport = false
   @State private var syncMessage = ""
   @State var proposal: Plan?
@@ -351,8 +353,16 @@ struct Schedule: View {
   var body: some View {
     NavigationStack {
       List {
-        let rows = (current?.blocks ?? []).filter {
-          !today || instant($0.startAt).map(Calendar.current.isDateInToday) == true
+        if !today {
+          DatePicker("Дата", selection: $selectedDay, displayedComponents: .date).datePickerStyle(
+            .graphical)
+        }
+        let day = Calendar.current.dateInterval(of: .day, for: today ? Date() : selectedDay)
+        let rows = (current?.blocks ?? []).filter { block in
+          guard let day, let start = instant(block.startAt), let end = instant(block.endAt) else {
+            return false
+          }
+          return start < day.end && end > day.start
         }
         if rows.isEmpty { Text("Запланированных блоков нет.") } else { blocks(rows) }
         if !today {

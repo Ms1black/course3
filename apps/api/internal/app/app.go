@@ -15,6 +15,8 @@ import (
 	"course3/apps/api/internal/documents/local"
 	"course3/apps/api/internal/documents/poppler"
 	docpg "course3/apps/api/internal/documents/postgres"
+	"course3/apps/api/internal/pet"
+	petpg "course3/apps/api/internal/pet/postgres"
 	plannerpg "course3/apps/api/internal/planner/postgres"
 	"course3/apps/api/internal/tasks"
 	taskpg "course3/apps/api/internal/tasks/postgres"
@@ -58,6 +60,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		Planner:       plannerpg.Repository{DB: pool},
 		Reviews:       aipg.New(pool),
 		AI:            ai.New(aipg.New(pool), provider, cfg.GigaModel),
+		Pet:           pet.New(petpg.Repository{DB: pool}),
 		Work:          tasks.NewWorkService(taskRepo),
 		Availability:  availability.New(availabilitypg.New(pool)),
 		LocalPortOnly: cfg.LocalPortOnly,
