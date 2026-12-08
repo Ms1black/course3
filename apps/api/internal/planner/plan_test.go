@@ -21,3 +21,21 @@ func TestConstraints(t *testing.T) {
 		t.Fatal(v, e)
 	}
 }
+
+func TestCategoryHours(t *testing.T) {
+	start := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
+	due := start.Add(2 * time.Hour)
+	rule := func(kind string, from, to int) a.Rule {
+		r, e := a.NewRule(kind, "UTC", []time.Weekday{time.Monday}, from, to)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return r
+	}
+	s := Snapshot{Pref: a.Preferences{Zone: "UTC", Daily: 120, Minimum: 5}, Rules: []a.Rule{rule("work", 540, 600), rule("study", 600, 660), rule("busy", 555, 570)}, Jobs: []Job{
+		{ID: "a", Category: "personal", Minutes: 30, Due: &due}, {ID: "b", Category: "study", Minutes: 60, Due: &due}, {ID: "c", Category: "work", Minutes: 45, Split: true, Due: &due}}}
+	result, e := Build(s, start)
+	if e != nil || result.Deficit != 30 || len(result.Blocks) != 3 || result.Blocks[0].Job != "c" || result.Blocks[1].Start != start.Add(30*time.Minute) || result.Blocks[2].Job != "b" || result.Blocks[2].Start != start.Add(time.Hour) {
+		t.Fatal(result, e)
+	}
+}

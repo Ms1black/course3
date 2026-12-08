@@ -22,3 +22,8 @@ backups/
 # Swift package build products
 .build/
 .swiftpm/
+
+/apps/ios/YPlanner/LocalTest*.cer
+
+# Xcode per-user settings
+xcuserdata/

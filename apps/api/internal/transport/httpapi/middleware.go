@@ -71,6 +71,9 @@ func (a *api) observe(next http.Handler) http.Handler {
 			if status == 0 {
 				status = 200
 			}
+			if r.URL.Path != "/metrics/prometheus" {
+				a.timings.record(elapsed, status)
+			}
 			switch status / 100 {
 			case 4:
 				a.clientErrors.Add(1)

@@ -35,7 +35,7 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-y}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-y}?sslmode=disable
       GIGACHAT_AUTH_KEY: ${GIGACHAT_AUTH_KEY:-}
       GIGACHAT_SCOPE: ${GIGACHAT_SCOPE:-GIGACHAT_API_PERS}
-      GIGACHAT_MODEL: ${GIGACHAT_MODEL:-GigaChat}
+      GIGACHAT_MODEL: ${GIGACHAT_MODEL:-GigaChat-2}
       FILES_DIR: /data/documents
       WEB_ORIGIN: ${WEB_ORIGIN:-https://localhost:8443}
       DB_TIMEOUT: 2s

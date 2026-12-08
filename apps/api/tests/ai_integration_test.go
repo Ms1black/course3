@@ -4,6 +4,7 @@ import (
 	"context"
 	"course3/apps/api/internal/ai"
 	pg "course3/apps/api/internal/ai/postgres"
+	trainingpg "course3/apps/api/internal/training/postgres"
 	"errors"
 	"testing"
 	"time"
@@ -77,5 +78,59 @@ func TestAIAnalysisStorage(t *testing.T) {
 	var count int
 	if e = db.QueryRow(ctx, "SELECT count(*) FROM subtasks WHERE task_id=$1 AND user_id=$2 AND title='Read with notes' AND estimated_minutes=35", task, owner).Scan(&count); e != nil || count != 1 {
 		t.Fatal(count, e)
+	}
+	original := `{"subtasks":[{"title":"First","estimated_minutes":20},{"title":"Second","estimated_minutes":15}]}`
+	tracked, err := repo.Save(ctx, owner, task, "fixture", original, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	idx := 1
+	revision, err := repo.Edit(ctx, owner, tracked, 1, ai.Proposal{Subtasks: []ai.Suggestion{{OriginalIndex: &idx, Title: "Second revised", Minutes: 25}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = repo.Approve(ctx, owner, tracked, revision.Version, revision.TaskVersion); err != nil {
+		t.Fatal(err)
+	}
+	var sub string
+	if err = db.QueryRow(ctx, `SELECT subtask_id::text FROM analysis_duration_dataset WHERE analysis_id=$1 AND decision='edited' AND original_minutes=15 AND approved_minutes=25`, tracked).Scan(&sub); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(ctx, `INSERT INTO work_logs(user_id,subtask_id,duration_minutes) VALUES($1,$2,27)`, owner, sub); err != nil {
+		t.Fatal(err)
+	}
+	if err = db.QueryRow(ctx, `SELECT count(*) FROM analysis_duration_dataset WHERE analysis_id=$1 AND (decision='edited' AND logged_minutes=27 OR decision='omitted' AND original_minutes=20)`, tracked).Scan(&count); err != nil || count != 2 {
+		t.Fatal(count, err)
+	}
+	var raw string
+	if err = db.QueryRow(ctx, "SELECT original_response FROM ai_analyses WHERE id=$1", tracked).Scan(&raw); err != nil || raw != original {
+		t.Fatal(err)
+	}
+
+	trainer := trainingpg.Repository{DB: db}
+	if err = trainer.Train(ctx); err != nil {
+		t.Fatal(err)
+	}
+	second, err := repo.Save(ctx, owner, task, "fixture", `{"subtasks":[{"title":"Another","estimated_minutes":20}]}`, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = repo.Approve(ctx, owner, second, 1, revision.TaskVersion+1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(ctx, `INSERT INTO work_logs(user_id,subtask_id,duration_minutes)
+		SELECT user_id,subtask_id,37 FROM analysis_duration_dataset WHERE analysis_id=$1`, second); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(ctx, `UPDATE subtasks SET status='done', remaining_minutes=0
+		WHERE id IN (SELECT subtask_id FROM analysis_duration_dataset WHERE analysis_id IN ($1,$2))`, tracked, second); err != nil {
+		t.Fatal(err)
+	}
+	if err = trainer.Train(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var slope, intercept float64
+	if err = db.QueryRow(ctx, "SELECT sample_count,slope,intercept FROM duration_models WHERE user_id=$1", owner).Scan(&count, &slope, &intercept); err != nil || count != 2 || slope != 2 || intercept != -3 {
+		t.Fatal(count, slope, intercept, err)
 	}
 }

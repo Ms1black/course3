@@ -13,3 +13,17 @@ func TestProposalValidation(t *testing.T) {
 		t.Fatal(p, e)
 	}
 }
+
+func TestFencedSuggestionArray(t *testing.T) {
+	p, e := ParseProposal("```json\n" + `[{"title":"Read","estimated_minutes":10}]` + "\n```")
+	if e != nil || len(p.Subtasks) != 1 {
+		t.Fatal(e)
+	}
+}
+
+func TestSingleSuggestionObject(t *testing.T) {
+	p, err := ParseProposal(`{"title":"Walk","estimated_minutes":20}`)
+	if err != nil || len(p.Subtasks) != 1 || p.Subtasks[0].Minutes != 20 {
+		t.Fatal(p, err)
+	}
+}

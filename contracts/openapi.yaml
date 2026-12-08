@@ -56,6 +56,18 @@ paths:
                     minimum: 0
         '403':
           $ref: '#/components/responses/Error'
+  /metrics/prometheus:
+    get:
+      operationId: prometheusMetrics
+      summary: Local-only HTTP duration histogram and error counters
+      responses:
+        '200':
+          description: Prometheus text exposition
+          content:
+            text/plain:
+              schema: {type: string}
+        '403':
+          $ref: '#/components/responses/Error'
   /openapi.yaml:
     get:
       operationId: contract
@@ -204,10 +216,27 @@ paths:
           $ref: '#/components/responses/Error'
         '500':
           $ref: '#/components/responses/Error'
+  /v1/users:
+    post:
+      operationId: createMember
+      summary: Create an independent account as the installation owner
+      security: [{bearerAuth: []}, {cookieAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Credentials'}
+      responses:
+        '201':
+          description: Account created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        default: {$ref: '#/components/responses/Error'}
   /v1/me:
     get:
       operationId: me
-      summary: Authenticated owner (web response also includes csrf_token)
+      summary: Authenticated user (web response also includes csrf_token)
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -597,6 +626,135 @@ paths:
         schema:
           type: string
           pattern: ^"[1-9][0-9]*"$
+  /v1/tasks/archived:
+    get:
+      operationId: listArchivedTasks
+      summary: List archived owned tasks, newest first
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TaskList"
+        '401':
+          "$ref": "#/components/responses/Error"
+        '403':
+          "$ref": "#/components/responses/Error"
+        '404':
+          "$ref": "#/components/responses/Error"
+        '409':
+          "$ref": "#/components/responses/Error"
+        '422':
+          "$ref": "#/components/responses/Error"
+        '500':
+          "$ref": "#/components/responses/Error"
+      parameters:
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - todo
+          - active
+          - done
+          - cancelled
+      - name: category
+        in: query
+        schema:
+          type: string
+          maxLength: 100
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+          default: 0
+  /v1/tasks/{task}/restore:
+    post:
+      operationId: restoreTask
+      summary: Restore task
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: Success
+        '401':
+          "$ref": "#/components/responses/Error"
+        '403':
+          "$ref": "#/components/responses/Error"
+        '404':
+          "$ref": "#/components/responses/Error"
+        '409':
+          "$ref": "#/components/responses/Error"
+        '422':
+          "$ref": "#/components/responses/Error"
+        '500':
+          "$ref": "#/components/responses/Error"
+      parameters:
+      - name: task
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: If-Match
+        in: header
+        required: true
+        description: Quoted parent task version from ETag, e.g. "3". A stale version
+          returns 409; missing or malformed returns 422.
+        schema:
+          type: string
+          pattern: ^"[1-9][0-9]*"$
+  /v1/tasks/{task}/discard:
+    post:
+      operationId: discardTask
+      summary: Discard task
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: Success
+        '401':
+          "$ref": "#/components/responses/Error"
+        '403':
+          "$ref": "#/components/responses/Error"
+        '404':
+          "$ref": "#/components/responses/Error"
+        '409':
+          "$ref": "#/components/responses/Error"
+        '422':
+          "$ref": "#/components/responses/Error"
+        '500':
+          "$ref": "#/components/responses/Error"
+      parameters:
+      - name: task
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: If-Match
+        in: header
+        required: true
+        description: Quoted parent task version from ETag, e.g. "3". A stale version
+          returns 409; missing or malformed returns 422.
+        schema:
+          type: string
+          pattern: ^"[1-9][0-9]*"$
   "/v1/tasks/{task}/subtasks":
     get:
       operationId: listSubtasks
@@ -939,6 +1097,29 @@ paths:
           $ref: '#/components/responses/Error'
         default:
           $ref: '#/components/responses/Error'
+  /v1/availability-rules/{id}:
+    delete:
+      summary: Remove owned availability-rules interval
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
+      responses: {"204": {description: Interval removed}, default: {$ref: "#/components/responses/Error"}}
+  /v1/busy-blocks/{id}:
+    delete:
+      summary: Remove owned busy-blocks interval
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
+      responses: {"204": {description: Interval removed}, default: {$ref: "#/components/responses/Error"}}
+  /v1/tasks/{task}/schedule-preview:
+    post:
+      summary: Available blocks before the task deadline for saved and draft subtasks
+      parameters: [{name: task, in: path, required: true, schema: {type: string, format: uuid}}]
+      security: [{cookieAuth: []}, {bearerAuth: []}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {minutes: {type: array, maxItems: 50, items: {type: integer, minimum: 5, maximum: 1440}}}}}}}
+      responses:
+        '200': {description: Blocks keyed by saved subtask UUID or zero-based draft index, content: {application/json: {schema: {type: object, properties: {blocks: {type: array, items: {type: object, properties: {subtask_id: {type: string}, start_at: {type: string, format: date-time}, end_at: {type: string, format: date-time}}}}}}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/tasks/{task}/analyses/latest:
+    get: {"operationId": "getLatestTaskAnalysis", "summary": "Read latest analysis of an active owned task", "parameters": [{"name": "task", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "security": [{"cookieAuth": []}, {"bearerAuth": []}], "responses": {"200": {"description": "Analysis snapshot", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AnalysisReview"}}}}, "default": {"$ref": "#/components/responses/Error"}}}
   /v1/analyses/{analysis}:
     get: {"operationId": "getAnalysisReview", "summary": "Read an owned analysis draft and validation status", "parameters": [{"name": "analysis", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}], "security": [{"cookieAuth": []}, {"bearerAuth": []}], "responses": {"200": {"description": "Analysis snapshot", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AnalysisReview"}}}}, "default": {"$ref": "#/components/responses/Error"}}}
     patch: {"operationId": "patchAnalysisReview", "summary": "Replace draft subtasks after manual review", "parameters": [{"name": "analysis", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "If-Match", "in": "header", "description": "Quoted analysis revision", "required": true, "schema": {"type": "string"}}], "security": [{"cookieAuth": []}, {"bearerAuth": []}], "responses": {"200": {"description": "Analysis snapshot", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AnalysisReview"}}}}, "default": {"$ref": "#/components/responses/Error"}}, "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReviewProposal"}}}}}
@@ -957,13 +1138,13 @@ paths:
   /v1/replans/proposals/{id}/approve:
     post: {"operationId": "approveReplan", "summary": "Approve the revised schedule and disruption", "security": [{"cookieAuth": []}, {"bearerAuth": []}], "responses": {"200": {"description": "Plan revision and changes", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PlanRevision"}}}}, "default": {"$ref": "#/components/responses/Error"}}, "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "string", "format": "uuid"}}]}
   /v1/calendar-exports:
-    post: {"operationId": "exportApprovedCalendar", "summary": "Current approved future events and removals", "security": [{"cookieAuth": []}, {"bearerAuth": []}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["revision_id"], "properties": {"revision_id": {"type": "string", "format": "uuid"}}}}}}, "responses": {"200": {"description": "Current approved future events and removals", "content": {"application/json": {"schema": {"type": "object", "required": ["events"], "properties": {"events": {"type": "array", "items": {"$ref": "#/components/schemas/CalendarEvent"}}}}}}}, "default": {"$ref": "#/components/responses/Error"}}}
+    post: {"operationId": "exportApprovedCalendar", "summary": "Current approved future events and removals, including links for completed or deleted tasks and subtasks", "security": [{"cookieAuth": []}, {"bearerAuth": []}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["revision_id"], "properties": {"revision_id": {"type": "string", "format": "uuid"}}}}}}, "responses": {"200": {"description": "Current approved future events and removals, including links for completed or deleted tasks and subtasks", "content": {"application/json": {"schema": {"type": "object", "required": ["events"], "properties": {"events": {"type": "array", "items": {"$ref": "#/components/schemas/CalendarEvent"}}}}}}}, "default": {"$ref": "#/components/responses/Error"}}}
   /v1/calendar-sync-results:
     post: {"operationId": "recordCalendarResults", "summary": "Per-event results saved", "security": [{"cookieAuth": []}, {"bearerAuth": []}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["revision_id", "results"], "properties": {"revision_id": {"type": "string", "format": "uuid"}, "results": {"type": "array", "items": {"$ref": "#/components/schemas/CalendarResult"}}}}}}}, "responses": {"204": {"description": "Per-event results saved"}, "default": {"$ref": "#/components/responses/Error"}}}
   /v1/pet:
     get: {"operationId": "getPet", "summary": "Read pet rewards", "security": [{"cookieAuth": []}, {"bearerAuth": []}], "responses": {"200": {"description": "Pet and earned inventory", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Pet"}}}}, "default": {"$ref": "#/components/responses/Error"}}}
   /v1/pet/actions:
-    post: {"operationId": "changePet", "summary": "Feed the pet or equip earned clothing", "security": [{"cookieAuth": []}, {"bearerAuth": []}], "responses": {"200": {"description": "Pet and earned inventory", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Pet"}}}}, "default": {"$ref": "#/components/responses/Error"}}, "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["version", "action"], "properties": {"version": {"type": "integer", "minimum": 1}, "action": {"type": "string", "enum": ["feed", "wear"]}, "outfit": {"type": "string", "enum": ["none", "scarf", "cap", "crown"]}}}}}}}
+    post: {"operationId": "changePet", "summary": "Rename the pet, feed it or equip earned clothing", "security": [{"cookieAuth": []}, {"bearerAuth": []}], "responses": {"200": {"description": "Pet and earned inventory", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Pet"}}}}, "default": {"$ref": "#/components/responses/Error"}}, "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["version", "action"], "properties": {"version": {"type": "integer", "minimum": 1}, "action": {"type": "string", "enum": ["feed", "wear", "rename"]}, "name": {"type":"string","minLength":1,"maxLength":24,"description":"Required for rename"}, "outfit": {"type": "string", "enum": ["none", "scarf", "cap", "crown"]}}}}}}}
 components:
   securitySchemes:
     bearerAuth:
@@ -976,16 +1157,16 @@ components:
       name: __Host-y_session
       description: Secure HttpOnly SameSite=Strict cookie. Mutations require configured Origin and X-CSRF-Token from login or me.
   schemas:
-    Pet: {"type": "object", "required": ["earned", "fed", "outfit", "version"], "properties": {"earned": {"type": "integer"}, "fed": {"type": "integer"}, "outfit": {"type": "string", "enum": ["none", "scarf", "cap", "crown"]}, "version": {"type": "integer", "format": "int64"}}}
+    Pet: {"type": "object", "required": ["name", "earned", "fed", "outfit", "version"], "properties": {"name":{"type":"string","minLength":1,"maxLength":24},"streak": {"type":"object","description":"Included on GET. Work-log days in the owner timezone (UTC by default), oldest first.","required":["days","week","today"],"properties":{"days":{"type":"integer","minimum":0},"week":{"type":"array","minItems":7,"maxItems":7,"items":{"type":"boolean"}},"today":{"type":"string","format":"date"}}},"earned": {"type": "integer"}, "fed": {"type": "integer"}, "outfit": {"type": "string", "enum": ["none", "scarf", "cap", "crown"]}, "version": {"type": "integer", "format": "int64"}}}
     CalendarEvent: {"type": "object", "required": ["block_id", "title", "start_at", "end_at", "remove", "event_identifier"], "properties": {"block_id": {"type": "string", "format": "uuid"}, "title": {"type": "string"}, "start_at": {"type": "string", "format": "date-time"}, "end_at": {"type": "string", "format": "date-time"}, "remove": {"type": "boolean"}, "event_identifier": {"type": "string"}}}
     CalendarResult: {"type": "object", "required": ["block_id", "status", "event_identifier", "calendar_identifier"], "properties": {"block_id": {"type": "string", "format": "uuid"}, "status": {"type": "string", "enum": ["pending", "synced", "removed", "failed"]}, "event_identifier": {"type": "string"}, "calendar_identifier": {"type": "string"}}}
     PlanBlock: {"type": "object", "properties": {"subtask_id": {"type": "string", "format": "uuid"}, "start_at": {"type": "string", "format": "date-time"}, "end_at": {"type": "string", "format": "date-time"}}, "required": ["subtask_id", "start_at", "end_at"], "additionalProperties": false}
     PlanRevision: {"type": "object", "properties": {"id": {"type": "string", "format": "uuid"}, "from": {"type": "string", "format": "date-time"}, "based_on_version": {"type": "integer", "format": "int64"}, "status": {"type": "string", "enum": ["proposal", "infeasible", "approved"]}, "blocks": {"type": "array", "items": {"$ref": "#/components/schemas/PlanBlock"}}, "added": {"type": "array", "items": {"$ref": "#/components/schemas/PlanBlock"}}, "removed": {"type": "array", "items": {"$ref": "#/components/schemas/PlanBlock"}}, "deficit_minutes": {"type": "integer"}, "alternatives": {"type": "array", "items": {"type": "string"}}}, "required": ["id", "from", "based_on_version", "status", "blocks", "added", "removed", "deficit_minutes"], "additionalProperties": false}
-    ReviewProposal: {"type": "object", "additionalProperties": false, "required": ["subtasks"], "properties": {"subtasks": {"type": "array", "minItems": 1, "maxItems": 50, "items": {"type": "object", "required": ["title", "estimated_minutes"], "additionalProperties": false, "properties": {"title": {"type": "string", "minLength": 1, "maxLength": 500}, "estimated_minutes": {"type": "integer", "minimum": 5, "maximum": 1440}}}}}}
+    ReviewProposal: {"type": "object", "additionalProperties": false, "required": ["subtasks"], "properties": {"difficulty": {"type": "string", "enum": ["low", "medium", "high"]}, "subtasks": {"type": "array", "minItems": 1, "maxItems": 50, "items": {"type": "object", "required": ["title", "estimated_minutes"], "additionalProperties": false, "properties": {"original_index": {"type":"integer","minimum":0,"maximum":49}, "title": {"type": "string", "minLength": 1, "maxLength": 500}, "estimated_minutes": {"type": "integer", "minimum": 5, "maximum": 1440}}}}}}
     AnalysisReview: {"type": "object", "required": ["id", "task_id", "status", "version", "task_version", "valid", "draft"], "properties": {"id": {"type": "string"}, "task_id": {"type": "string"}, "status": {"type": "string"}, "draft": {"type": "string"}, "version": {"type": "integer"}, "task_version": {"type": "integer"}, "valid": {"type": "boolean"}, "proposal": {"$ref": "#/components/schemas/ReviewProposal"}}}
     Preferences: {"type": "object", "required": ["timezone", "day_max_minutes", "default_min_block"], "properties": {"timezone": {"type": "string"}, "day_max_minutes": {"type": "integer", "minimum": 5, "maximum": 1440}, "buffer_minutes": {"type": "integer", "minimum": 0}, "default_min_block": {"type": "integer", "minimum": 5}, "version": {"type": "integer", "minimum": 0, "description": "Use zero for initial setup, otherwise the last read version."}}, "additionalProperties": false}
-    WeeklyRule: {"type": "object", "required": ["type", "timezone", "weekdays", "start_minute", "end_minute"], "properties": {"type": {"type": "string", "enum": ["available", "sleep", "sport", "travel", "busy"]}, "timezone": {"type": "string"}, "weekdays": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "integer", "minimum": 0, "maximum": 6}, "description": "Sunday is 0."}, "start_minute": {"type": "integer", "minimum": 0, "maximum": 1439}, "end_minute": {"type": "integer", "minimum": 0, "maximum": 1439}}, "additionalProperties": false}
-    WeeklyRuleResponse: {"type": "object", "required": ["type", "timezone", "weekdays", "start_minute", "end_minute", "id"], "properties": {"type": {"type": "string", "enum": ["available", "sleep", "sport", "travel", "busy"]}, "timezone": {"type": "string"}, "weekdays": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "integer", "minimum": 0, "maximum": 6}, "description": "Sunday is 0."}, "start_minute": {"type": "integer", "minimum": 0, "maximum": 1439}, "end_minute": {"type": "integer", "minimum": 0, "maximum": 1439}, "id": {"type": "string", "format": "uuid"}}, "additionalProperties": false}
+    WeeklyRule: {"type": "object", "required": ["type", "timezone", "weekdays", "start_minute", "end_minute"], "properties": {"type": {"type": "string", "enum": ["available", "work", "study", "sleep", "sport", "travel", "busy"]}, "timezone": {"type": "string"}, "weekdays": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "integer", "minimum": 0, "maximum": 6}, "description": "Sunday is 0."}, "start_minute": {"type": "integer", "minimum": 0, "maximum": 1439}, "end_minute": {"type": "integer", "minimum": 0, "maximum": 1439}}, "additionalProperties": false}
+    WeeklyRuleResponse: {"type": "object", "required": ["type", "timezone", "weekdays", "start_minute", "end_minute", "id"], "properties": {"type": {"type": "string", "enum": ["available", "work", "study", "sleep", "sport", "travel", "busy"]}, "timezone": {"type": "string"}, "weekdays": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "integer", "minimum": 0, "maximum": 6}, "description": "Sunday is 0."}, "start_minute": {"type": "integer", "minimum": 0, "maximum": 1439}, "end_minute": {"type": "integer", "minimum": 0, "maximum": 1439}, "id": {"type": "string", "format": "uuid"}}, "additionalProperties": false}
     BusyBlock: {"type": "object", "required": ["type", "start_at", "end_at"], "properties": {"type": {"type": "string", "enum": ["sleep", "sport", "travel", "busy"]}, "start_at": {"type": "string", "format": "date-time"}, "end_at": {"type": "string", "format": "date-time"}}, "additionalProperties": false}
     BusyBlockResponse: {"type": "object", "required": ["type", "start_at", "end_at", "id"], "properties": {"type": {"type": "string", "enum": ["sleep", "sport", "travel", "busy"]}, "start_at": {"type": "string", "format": "date-time"}, "end_at": {"type": "string", "format": "date-time"}, "id": {"type": "string", "format": "uuid"}}, "additionalProperties": false}
     TaskCreate:
@@ -1012,6 +1193,14 @@ components:
           type: string
           format: date-time
           nullable: true
+        daily_count:
+          type: integer
+          minimum: 2
+          maximum: 366
+          description: Total daily occurrences including the first. Requires due_at and timezone. Returns the first task.
+        timezone:
+          type: string
+          description: IANA time zone for daily occurrences.
     TaskPatch:
       type: object
       additionalProperties: false
@@ -1299,6 +1488,7 @@ components:
       properties:
         id: {type: string, format: uuid}
         email: {type: string, format: email}
+        is_owner: {type: boolean, description: Installation owner flag returned by me}
         csrf_token: {type: string, description: Present only for cookie-authenticated me}
     SessionGrant:
       type: object

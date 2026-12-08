@@ -25,6 +25,7 @@ type Block struct {
 	BusyBlock
 }
 type Store interface {
+	RemoveInterval(context.Context, string, string, bool) error
 	Preferences(context.Context, string) (Preferences, error)
 	Save(context.Context, string, Preferences) (Preferences, error)
 	Rules(context.Context, string) ([]Weekly, error)
@@ -90,4 +91,8 @@ func (s *Service) Available(ctx context.Context, owner string, at time.Time) (bo
 		blocks = append(blocks, b.BusyBlock)
 	}
 	return AvailableAt(at, rules, blocks), nil
+}
+
+func (s *Service) RemoveInterval(c context.Context, owner, id string, weekly bool) error {
+	return s.store.RemoveInterval(c, owner, id, weekly)
 }

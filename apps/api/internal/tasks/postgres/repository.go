@@ -6,6 +6,7 @@ import (
 	"errors"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"time"
 )
 
 type Repository struct{ db *pgxpool.Pool }
@@ -23,14 +24,32 @@ func safe(e error) error {
 
 const columns = "id::text,user_id::text,title,description,category,due_at,priority,status,version,created_at,updated_at"
 
+const insertTask = `INSERT INTO tasks(user_id,title,description,category,due_at,priority) VALUES($1,$2,$3,$4,$5,$6) RETURNING ` + columns
+
 func scan(row pgx.Row) (tasks.Task, error) {
 	var t tasks.Task
 	e := row.Scan(&t.ID, &t.Owner, &t.Title, &t.Description, &t.Category, &t.DueAt, &t.Priority, &t.Status, &t.Version, &t.CreatedAt, &t.UpdatedAt)
 	t.Subtasks = []tasks.Subtask{}
 	return t, safe(e)
 }
-func (r *Repository) Create(ctx context.Context, t tasks.Task) (tasks.Task, error) {
-	return scan(r.db.QueryRow(ctx, `INSERT INTO tasks(user_id,title,description,category,due_at,priority) VALUES($1,$2,$3,$4,$5,$6) RETURNING `+columns, t.Owner, t.Title, t.Description, t.Category, t.DueAt, t.Priority))
+func (r *Repository) Create(ctx context.Context, t tasks.Task, repeats ...time.Time) (tasks.Task, error) {
+	if len(repeats) > 0 {
+		tx, err := r.db.Begin(ctx)
+		if err != nil {
+			return tasks.Task{}, safe(err)
+		}
+		defer tx.Rollback(ctx)
+		first, err := scan(tx.QueryRow(ctx, insertTask, t.Owner, t.Title, t.Description, t.Category, t.DueAt, t.Priority))
+		if err != nil {
+			return tasks.Task{}, err
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO tasks(user_id,title,description,category,due_at,priority) SELECT $1,$2,$3,$4,d,$5 FROM unnest($6::timestamptz[]) AS d`, t.Owner, t.Title, t.Description, t.Category, t.Priority, repeats)
+		if err != nil {
+			return tasks.Task{}, safe(err)
+		}
+		return first, safe(tx.Commit(ctx))
+	}
+	return scan(r.db.QueryRow(ctx, insertTask, t.Owner, t.Title, t.Description, t.Category, t.DueAt, t.Priority))
 }
 func load(ctx context.Context, tx pgx.Tx, owner, id string, lock bool) (tasks.Task, error) {
 	query := "SELECT " + columns + " FROM tasks WHERE id=$1 AND user_id=$2 AND deleted_at IS NULL"
@@ -68,7 +87,7 @@ func (r *Repository) Get(ctx context.Context, owner, id string) (tasks.Task, err
 	return t, safe(tx.Commit(ctx))
 }
 func (r *Repository) List(ctx context.Context, owner string, f tasks.Filter) ([]tasks.Task, error) {
-	rows, e := r.db.Query(ctx, "SELECT "+columns+" FROM tasks WHERE user_id=$1 AND deleted_at IS NULL AND ($2='' OR status=$2) AND ($3='' OR category=$3) ORDER BY created_at DESC,id DESC LIMIT $4 OFFSET $5", owner, f.Status, f.Category, f.Limit, f.Offset)
+	rows, e := r.db.Query(ctx, "SELECT "+columns+" FROM tasks WHERE user_id=$1 AND (deleted_at IS NOT NULL)=$6 AND NOT discarded AND ($2='' OR status=$2) AND ($3='' OR category=$3) ORDER BY created_at DESC,id DESC LIMIT $4 OFFSET $5", owner, f.Status, f.Category, f.Limit, f.Offset, f.Archived)
 	if e != nil {
 		return nil, safe(e)
 	}
@@ -82,6 +101,26 @@ func (r *Repository) List(ctx context.Context, owner string, f tasks.Filter) ([]
 		out = append(out, t)
 	}
 	return out, safe(rows.Err())
+}
+func (r *Repository) ChangeArchive(ctx context.Context, owner, id string, v int64, restore bool) error {
+	tx, e := r.db.Begin(ctx)
+	if e != nil {
+		return safe(e)
+	}
+	defer tx.Rollback(ctx)
+	var version int64
+	e = tx.QueryRow(ctx, `SELECT version FROM tasks WHERE user_id=$1 AND id=$2 AND NOT discarded AND (deleted_at IS NOT NULL)=$3 FOR UPDATE`, owner, id, restore).Scan(&version)
+	if e != nil {
+		return safe(e)
+	}
+	if version != v {
+		return tasks.ErrConflict
+	}
+	_, e = tx.Exec(ctx, `UPDATE tasks SET discarded=NOT $3::boolean,deleted_at=CASE WHEN $3 THEN NULL ELSE now() END,updated_at=now(),version=version+1 WHERE user_id=$1 AND id=$2`, owner, id, restore)
+	if e != nil {
+		return safe(e)
+	}
+	return safe(tx.Commit(ctx))
 }
 func (r *Repository) Parent(ctx context.Context, owner, id string) (string, error) {
 	var parent string
@@ -143,21 +182,24 @@ func (r *Repository) Mutate(ctx context.Context, owner, id string, version int64
 }
 
 // AppendReviewed joins the analysis approval transaction. Its caller holds the parent task lock.
-func AppendReviewed(ctx context.Context, tx pgx.Tx, owner, id string, inputs []tasks.SubtaskInput) error {
+func AppendReviewed(ctx context.Context, tx pgx.Tx, owner, id string, inputs []tasks.SubtaskInput) ([]string, error) {
+	var ids []string
 	task, e := load(ctx, tx, owner, id, true)
 	if e != nil {
-		return e
+		return nil, e
 	}
 	if task.Status == "done" || task.Status == "cancelled" || len(task.Subtasks)+len(inputs) > 200 {
-		return tasks.ErrConflict
+		return nil, tasks.ErrConflict
 	}
 	for _, in := range inputs {
-		_, e = tx.Exec(ctx, "INSERT INTO subtasks(user_id,task_id,title,estimated_minutes,remaining_minutes,splittable,position) VALUES($1,$2,$3,$4,$4,$5,$6)", owner, id, in.Title, in.Estimated, in.Splittable, len(task.Subtasks))
+		var subID string
+		e = tx.QueryRow(ctx, "INSERT INTO subtasks(user_id,task_id,title,estimated_minutes,remaining_minutes,splittable,position) VALUES($1,$2,$3,$4,$4,$5,$6) RETURNING id::text", owner, id, in.Title, in.Estimated, in.Splittable, len(task.Subtasks)).Scan(&subID)
 		if e != nil {
-			return safe(e)
+			return nil, safe(e)
 		}
+		ids = append(ids, subID)
 		task.Subtasks = append(task.Subtasks, tasks.Subtask{})
 	}
 	_, e = tx.Exec(ctx, "UPDATE tasks SET version=version+1,updated_at=now() WHERE id=$1 AND user_id=$2", id, owner)
-	return safe(e)
+	return ids, safe(e)
 }

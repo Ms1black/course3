@@ -21,7 +21,7 @@ func (m *memory) CreateOwner(_ context.Context, email, hash string) (User, error
 	if m.u.ID != "" {
 		return User{}, ErrExists
 	}
-	m.u = User{"f67274e9-362f-432b-adc6-c8eb73bc096f", email}
+	m.u = User{ID: "f67274e9-362f-432b-adc6-c8eb73bc096f", Email: email, Owner: true}
 	m.hash = hash
 	return m.u, nil
 }
@@ -124,4 +124,8 @@ func TestExpiryAndRateLimit(t *testing.T) {
 	if !errors.Is(s.permit(), ErrLimited) {
 		t.Fatal("missing limit")
 	}
+}
+
+func (m *memory) CreateMember(ctx context.Context, owner, email, hash string) (User, error) {
+	return User{Email: email}, nil
 }

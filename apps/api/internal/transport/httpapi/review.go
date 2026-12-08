@@ -12,6 +12,10 @@ import (
 
 func (a *api) review(w http.ResponseWriter, r *http.Request, p principal) {
 	id := r.PathValue("analysis")
+	task := r.PathValue("task")
+	if task != "" {
+		id = task
+	}
 	if !documents.ValidID(id) {
 		failure(w, r, 404, "NOT_FOUND", "Analysis not found")
 		return
@@ -20,7 +24,9 @@ func (a *api) review(w http.ResponseWriter, r *http.Request, p principal) {
 	store := a.options.Reviews
 	var v ai.Review
 	var e error
-	if r.Method == "GET" {
+	if task != "" {
+		v, e = store.Latest(r.Context(), owner, task)
+	} else if r.Method == "GET" {
 		v, e = store.Read(r.Context(), owner, id)
 	} else {
 		version, err := revision(r)
@@ -64,7 +70,7 @@ func (a *api) review(w http.ResponseWriter, r *http.Request, p principal) {
 		return
 	}
 	proposal, invalid := ai.ParseProposal(v.Raw)
-	out := map[string]any{"id": id, "task_id": v.Task, "status": v.Status, "version": v.Version, "task_version": v.TaskVersion, "valid": invalid == nil, "draft": v.Raw}
+	out := map[string]any{"id": v.ID, "task_id": v.Task, "status": v.Status, "version": v.Version, "task_version": v.TaskVersion, "valid": invalid == nil, "draft": v.Raw}
 	if invalid == nil {
 		out["proposal"] = proposal
 	}

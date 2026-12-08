@@ -106,4 +106,25 @@ func TestPlannerRevisionLifecycle(t *testing.T) {
 	if _, e = repo.Get(c, "00000000-0000-0000-0000-000000000000", v.ID); !errors.Is(e, p.ErrMissing) {
 		t.Fatal(e)
 	}
+	events, err = calendar.Manifest(c, o, change.ID)
+	must(err)
+	if len(events) != 1 || events[0].Remove {
+		t.Fatal(events)
+	}
+	block := events[0].Block
+	must(calendar.Record(c, o, change.ID, []cal.Result{
+		{Block: block, Status: "synced", Event: "completed-event", Calendar: "fixture-calendar"},
+	}))
+	exec(`UPDATE subtasks SET status='done',remaining_minutes=0 WHERE user_id=$1 AND task_id=$2`, o, task)
+	events, err = calendar.Manifest(c, o, change.ID)
+	must(err)
+	if len(events) != 1 || !events[0].Remove || events[0].Identifier != "completed-event" {
+		t.Fatal(events)
+	}
+	must(calendar.Record(c, o, change.ID, []cal.Result{{Block: block, Status: "removed"}}))
+	events, err = calendar.Manifest(c, o, change.ID)
+	must(err)
+	if events == nil || len(events) != 0 {
+		t.Fatal(events)
+	}
 }

@@ -27,7 +27,7 @@ import SwiftUI
     else {
       throw APIError(status: 0, message: "schedule request contract mismatch")
     }
-    let api = try API("https://fixture.invalid")
+    let api = try API()
     try api.vault.save(UUID().uuidString)
     defer {
       api.clearPlan()

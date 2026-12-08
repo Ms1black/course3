@@ -6,11 +6,12 @@ src=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d /tmp/yiosfixture.XXXXXXXX)
 bundle=ru.course3.yplanner.fixture
 trap 'xcrun simctl uninstall "$sim" "$bundle" >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
-mkdir -p "$tmp/YPlanner" "$tmp/YPlanner.xcodeproj"
+mkdir -p "$tmp/YPlanner" "$tmp/YPlanner.xcodeproj" "$tmp/Config"
+cp "$src/Config/Info.plist" "$tmp/Config/"
 ln -s "$src/SessionKit" "$tmp/SessionKit"
 sed "s/ru.course3.yplanner;/$bundle;/g" "$src/YPlanner.xcodeproj/project.pbxproj" > "$tmp/YPlanner.xcodeproj/project.pbxproj"
 cp "$src"/YPlanner/{API,CalendarExport,OfflinePlan}.swift "$src/tests/FixtureApp.swift" "$tmp/YPlanner/"
-xcodebuild -quiet -project "$tmp/YPlanner.xcodeproj" -scheme YPlanner -destination "id=$sim" -derivedDataPath "$tmp/build" build
+xcodebuild -quiet -project "$tmp/YPlanner.xcodeproj" -scheme YPlanner -destination "id=$sim" -derivedDataPath "$tmp/build" YPLANNER_API_ORIGIN=https://fixture.invalid build
 xcrun simctl bootstatus "$sim" -b >/dev/null
 xcrun simctl install "$sim" "$tmp/build/Build/Products/Debug-iphonesimulator/YPlanner.app"
 xcrun simctl privacy "$sim" grant calendar "$bundle"

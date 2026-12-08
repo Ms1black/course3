@@ -35,6 +35,8 @@ type Subtask struct {
 	Prerequisites                  []string
 }
 type Fields struct {
+	DailyCount                   int
+	Timezone                     string
 	Title, Description, Category string
 	DueAt                        *time.Time
 	Priority                     int
@@ -59,6 +61,7 @@ type SubtaskPatch struct {
 	Prerequisites                  *[]string
 }
 type Filter struct {
+	Archived         bool
 	Status, Category string
 	Limit, Offset    int
 }
@@ -66,7 +69,8 @@ type Filter struct {
 // Mutate loads and locks the owned aggregate, checks version, applies the callback,
 // then persists all changes and increments the parent version in one transaction.
 type Repository interface {
-	Create(context.Context, Task) (Task, error)
+	ChangeArchive(context.Context, string, string, int64, bool) error
+	Create(context.Context, Task, ...time.Time) (Task, error)
 	Get(context.Context, string, string) (Task, error)
 	List(context.Context, string, Filter) ([]Task, error)
 	Parent(context.Context, string, string) (string, error)
@@ -140,7 +144,18 @@ func (s *Service) Create(ctx context.Context, owner string, f Fields) (Task, err
 	if e := validate(t); e != nil {
 		return Task{}, e
 	}
-	return s.repo.Create(ctx, t)
+	var repeats []time.Time
+	if f.DailyCount != 0 || f.Timezone != "" {
+		zone, err := time.LoadLocation(f.Timezone)
+		if err != nil || f.Timezone == "" || f.Timezone == "Local" || f.DailyCount < 2 || f.DailyCount > 366 || t.DueAt == nil {
+			return Task{}, ErrInvalid
+		}
+		start := t.DueAt.In(zone)
+		for day := 1; day < f.DailyCount; day++ {
+			repeats = append(repeats, start.AddDate(0, 0, day))
+		}
+	}
+	return s.repo.Create(ctx, t, repeats...)
 }
 func (s *Service) Get(ctx context.Context, owner, id string) (Task, error) {
 	if !uuid.MatchString(id) {
@@ -193,6 +208,17 @@ func (s *Service) Update(ctx context.Context, owner, id string, v int64, p Patch
 		}
 		return nil
 	})
+}
+
+// ChangeArchive restores an archived task or removes an active task from user-visible lists.
+func (s *Service) ChangeArchive(ctx context.Context, owner, id string, v int64, restore bool) error {
+	if !uuid.MatchString(id) {
+		return ErrNotFound
+	}
+	if v < 1 {
+		return ErrInvalid
+	}
+	return s.repo.ChangeArchive(ctx, owner, id, v, restore)
 }
 func (s *Service) Delete(ctx context.Context, owner, id string, v int64) error {
 	_, e := s.mutate(ctx, owner, id, v, func(t *Task) error { t.Deleted = true; return nil })
