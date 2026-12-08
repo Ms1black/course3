@@ -15,12 +15,17 @@ func (a *api) pet(w http.ResponseWriter, r *http.Request, p principal) {
 		state, err = s.Read(r.Context(), o)
 	} else {
 		var input struct {
+			Name    string `json:"name"`
 			Action  string `json:"action"`
 			Outfit  string `json:"outfit"`
 			Version int64  `json:"version"`
 		}
 		if err = decode(w, r, &input); err == nil {
-			state, err = s.Act(r.Context(), o, input.Version, input.Action, input.Outfit)
+			if input.Action == "rename" {
+				state, err = s.Rename(r.Context(), o, input.Version, input.Name)
+			} else {
+				state, err = s.Act(r.Context(), o, input.Version, input.Action, input.Outfit)
+			}
 		}
 	}
 	switch {

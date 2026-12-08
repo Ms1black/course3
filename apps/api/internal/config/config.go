@@ -109,7 +109,7 @@ func Load() (Config, error) {
 		return c, fmt.Errorf("invalid GIGACHAT_SCOPE")
 	}
 	if c.GigaModel == "" {
-		c.GigaModel = "GigaChat"
+		c.GigaModel = "GigaChat-2"
 	}
 	return c, nil
 }

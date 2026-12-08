@@ -39,7 +39,7 @@ func snapshot(ctx context.Context, tx pgx.Tx, o string, start time.Time) (p.Snap
 	for _, b := range blocks {
 		s.Busy = append(s.Busy, b.BusyBlock)
 	}
-	rows, err := tx.Query(ctx, `SELECT s.id::text,t.id::text,s.remaining_minutes,t.priority,s.splittable,t.due_at,ARRAY(SELECT d.prerequisite_id::text FROM subtask_dependencies d JOIN subtasks pre ON pre.id=d.prerequisite_id WHERE d.subtask_id=s.id AND d.user_id=s.user_id AND pre.status <> 'done' ORDER BY d.prerequisite_id) FROM subtasks s JOIN tasks t ON (t.id,t.user_id)=(s.task_id,s.user_id) WHERE s.user_id=$1 AND s.deleted_at IS NULL AND t.deleted_at IS NULL AND s.status IN ('todo','active') AND t.status IN ('todo','active') ORDER BY s.id`, o)
+	rows, err := tx.Query(ctx, `SELECT s.id::text,t.id::text,s.remaining_minutes,t.priority,s.splittable,t.due_at,ARRAY(SELECT d.prerequisite_id::text FROM subtask_dependencies d JOIN subtasks pre ON pre.id=d.prerequisite_id WHERE d.subtask_id=s.id AND d.user_id=s.user_id AND pre.status <> 'done' ORDER BY d.prerequisite_id),t.category FROM subtasks s JOIN tasks t ON (t.id,t.user_id)=(s.task_id,s.user_id) WHERE s.user_id=$1 AND s.deleted_at IS NULL AND t.deleted_at IS NULL AND s.status IN ('todo','active') AND t.status IN ('todo','active') ORDER BY s.id`, o)
 	if err != nil {
 		return s, err
 	}

@@ -19,6 +19,7 @@ import (
 
 // Narrow interfaces keep HTTP independent of persistence adapters.
 type Identity interface {
+	CreateMember(context.Context, auth.User, string, string) (auth.User, error)
 	Setup(context.Context, string, string) (auth.User, error)
 	Login(context.Context, string, string, string) (auth.Grant, error)
 	Authenticate(context.Context, string, string) (auth.Session, error)
@@ -41,6 +42,10 @@ func (a *api) businessError(w http.ResponseWriter, r *http.Request, e error) {
 		status, code, msg = 422, "INVALID_INPUT", "Invalid input"
 	case errors.Is(e, auth.ErrUnauthorized):
 		status, code, msg = 401, "UNAUTHORIZED", "Authentication required"
+	case errors.Is(e, auth.ErrForbidden):
+		status, code, msg = 403, "FORBIDDEN", "Owner required"
+	case errors.Is(e, auth.ErrEmailTaken):
+		status, code, msg = 409, "EMAIL_TAKEN", "Email already registered"
 	case errors.Is(e, auth.ErrExists):
 		status, code, msg = 409, "OWNER_EXISTS", "Owner already installed"
 	case errors.Is(e, auth.ErrLimited):
@@ -181,7 +186,7 @@ func (a *api) guard(next func(http.ResponseWriter, *http.Request, principal)) ht
 	})
 }
 func (a *api) me(w http.ResponseWriter, r *http.Request, p principal) {
-	out := map[string]any{"id": p.session.User.ID, "email": p.session.User.Email}
+	out := map[string]any{"id": p.session.User.ID, "email": p.session.User.Email, "is_owner": p.session.User.Owner}
 	if p.kind == "web" {
 		out["csrf_token"] = auth.CSRF(p.token)
 	}
@@ -286,4 +291,21 @@ func (a *api) parsePDF(w http.ResponseWriter, r *http.Request, p principal) {
 		return
 	}
 	writeJSON(w, 200, map[string]string{"parse_status": result.Status, "text": result.Text})
+}
+
+func (a *api) createMember(w http.ResponseWriter, r *http.Request, p principal) {
+	var input struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	if err := decode(w, r, &input); err != nil {
+		a.businessError(w, r, err)
+		return
+	}
+	user, err := a.options.Identity.CreateMember(r.Context(), p.session.User, input.Email, input.Password)
+	if err != nil {
+		a.businessError(w, r, err)
+		return
+	}
+	writeJSON(w, 201, map[string]string{"id": user.ID, "email": user.Email})
 }

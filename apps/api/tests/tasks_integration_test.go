@@ -195,6 +195,20 @@ func TestTaskHTTPIntegration(t *testing.T) {
 	if len(listed["items"].([]any)) != 0 {
 		t.Fatal(listed)
 	}
+	archived := check("GET", "/v1/tasks/archived?category=study", "", 0, 200)["items"].([]any)
+	if len(archived) != 1 {
+		t.Fatal(archived)
+	}
+	check("POST", path+"/restore", "", 10, 409)
+	check("POST", path+"/restore", "", 11, 204)
+	check("GET", "/v1/subtasks/"+b, "", 0, 200)
+	check("GET", "/v1/subtasks/"+a, "", 0, 404)
+	check("POST", path+"/discard", "", 12, 204)
+	check("POST", path+"/restore", "", 13, 404)
+	check("GET", path, "", 0, 404)
+	if len(check("GET", "/v1/tasks/archived?category=study", "", 0, 200)["items"].([]any)) != 0 {
+		t.Fatal("discarded task in archive")
+	}
 	var count int
 	if e = db.QueryRow(ctx, "SELECT count(*) FROM work_logs WHERE subtask_id=$1", a).Scan(&count); e != nil || count != 1 {
 		t.Fatal("lost history", count, e)

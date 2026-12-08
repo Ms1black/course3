@@ -22,7 +22,8 @@ func clone(t Task) Task {
 	}
 	return t
 }
-func (m *memory) Create(_ context.Context, t Task) (Task, error) {
+func (m *memory) ChangeArchive(context.Context, string, string, int64, bool) error { panic("unused") }
+func (m *memory) Create(_ context.Context, t Task, _ ...time.Time) (Task, error) {
 	t.ID = taskID
 	t.Version = 1
 	m.t = clone(t)

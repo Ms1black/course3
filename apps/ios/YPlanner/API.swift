@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import SessionKit
 
 struct APIError: LocalizedError {
@@ -7,6 +8,34 @@ struct APIError: LocalizedError {
   var errorDescription: String? { message }
 }
 private final class NoRedirect: NSObject, URLSessionTaskDelegate {
+  #if LOCAL_PHONE_TLS
+  func urlSession(
+    _ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
+    completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+  ) {
+    let space = challenge.protectionSpace
+    let host = "macbook-air-osmuska.local"
+    guard space.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+      space.protocol == "https", space.host.lowercased() == host, space.port == 9443
+    else { completionHandler(.performDefaultHandling, nil); return }
+
+    guard let trust = space.serverTrust,
+      let rootURL = Bundle.main.url(forResource: "LocalTestRoot", withExtension: "cer"),
+      let leafURL = Bundle.main.url(forResource: "LocalTestServer", withExtension: "cer"),
+      let rootData = try? Data(contentsOf: rootURL),
+      let expectedLeaf = try? Data(contentsOf: leafURL),
+      let root = SecCertificateCreateWithData(nil, rootData as CFData),
+      SecTrustSetPolicies(trust, SecPolicyCreateSSL(true, host as CFString)) == errSecSuccess,
+      SecTrustSetAnchorCertificates(trust, [root] as CFArray) == errSecSuccess,
+      SecTrustSetAnchorCertificatesOnly(trust, true) == errSecSuccess,
+      SecTrustEvaluateWithError(trust, nil),
+      let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate],
+      let certificate = chain.first, SecCertificateCopyData(certificate) as Data == expectedLeaf
+    else { completionHandler(.cancelAuthenticationChallenge, nil); return }
+    completionHandler(.useCredential, URLCredential(trust: trust))
+  }
+  #endif
+
   func urlSession(
     _ session: URLSession, task: URLSessionTask,
     willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
@@ -16,16 +45,33 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
 struct Empty: Decodable {}
 struct Item: Decodable, Identifiable {
   let id, title, status: String
+  let estimatedMinutes: Int?
   let remainingMinutes: Int
 }
 struct TaskInfo: Decodable, Identifiable {
   let id, title, description: String
   let version: Int
+  let category, dueAt, status: String?
   let subtasks: [Item]?
 }
 struct TaskPage: Decodable { let items: [TaskInfo] }
 struct RecordID: Decodable { let id: String }
+struct SuggestedStep: Decodable, Equatable {
+  var originalIndex: Int? = nil
+  var payload: [String: Any] {
+    var result: [String: Any] = ["title": title, "estimated_minutes": estimatedMinutes]
+    if let originalIndex { result["original_index"] = originalIndex }
+    return result
+  }
+  var title: String
+  var estimatedMinutes: Int
+}
+struct SuggestedSteps: Decodable {
+  let subtasks: [SuggestedStep]
+  let difficulty: String?
+}
 struct Analysis: Decodable {
+  let proposal: SuggestedSteps?
   let id, draft, status: String
   let valid: Bool
   let version, taskVersion: Int
@@ -45,11 +91,12 @@ final class API {
   let origin: URL
   let vault: TokenStore
   private let http: URLSession
-  init(_ address: String) throws {
+  init() throws {
+    let address = Bundle.main.object(forInfoDictionaryKey: "YPlannerAPIOrigin") as? String ?? ""
     guard let c = URLComponents(string: address), c.scheme?.lowercased() == "https",
       let host = c.host, !host.isEmpty, c.user == nil, c.password == nil, c.query == nil,
       c.fragment == nil, ["", "/"].contains(c.path), let url = c.url
-    else { throw APIError(status: 0, message: "Введите HTTPS-адрес сервера без пути.") }
+    else { throw APIError(status: 0, message: "В сборке указан некорректный HTTPS-адрес сервера.") }
     origin = url
     vault = TokenStore(service: "ru.course3.yplanner.\(host.lowercased()):\(c.port ?? 443)")
     let config = URLSessionConfiguration.ephemeral
@@ -60,9 +107,9 @@ final class API {
   }
   func request<T: Decodable>(
     _ path: String, _ method: String = "GET", body: Any? = nil, headers: [String: String] = [:],
-    authenticated: Bool = true
+    authenticated: Bool = true, query: [URLQueryItem] = []
   ) async throws -> T {
-    var req = URLRequest(url: origin.appendingPathComponent("v1").appendingPathComponent(path))
+    var req = URLRequest(url: origin.appendingPathComponent("v1").appendingPathComponent(path).appending(queryItems: query))
     req.httpMethod = method
     req.allHTTPHeaderFields = headers
     if authenticated {
@@ -83,6 +130,8 @@ final class API {
       let code =
         (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["code"] as? String
       let messages = [
+        "EMAIL_TAKEN": "Эта почта уже зарегистрирована.",
+        "PREFERENCES_REQUIRED": "Откройте Профиль → Настройки расписания и сохраните часовой пояс и дневной лимит. Затем повторите расчёт.",
         "AI_UNAVAILABLE": "AI сейчас недоступен.",
         "CONSENT_REQUIRED": "Разрешите отправку текста в AI.",
         "VERSION_CONFLICT": "Данные изменились. Обновите экран.",

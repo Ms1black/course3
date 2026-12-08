@@ -106,3 +106,7 @@ func TestTransportSecurity(t *testing.T) {
 		t.Fatal("private data logged")
 	}
 }
+
+func (s *identityStub) CreateMember(context.Context, auth.User, string, string) (auth.User, error) {
+	return auth.User{}, nil
+}

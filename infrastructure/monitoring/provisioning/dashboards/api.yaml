@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: Y
+    type: file
+    options:
+      path: ${Y_DASHBOARDS}

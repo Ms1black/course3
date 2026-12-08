@@ -15,6 +15,20 @@ func (api *api) plan(w http.ResponseWriter, r *http.Request, p principal) {
 	var v planner.Revision
 	var err error
 	switch {
+	case r.PathValue("task") != "":
+		var input struct {
+			Minutes []int `json:"minutes"`
+		}
+		if err = decode(w, r, &input); err != nil {
+			api.businessError(w, r, err)
+			return
+		}
+		var result planner.Result
+		result, err = repo.Preview(r.Context(), o, r.PathValue("task"), input.Minutes)
+		if err == nil {
+			writeJSON(w, 200, map[string]any{"blocks": result.Blocks})
+			return
+		}
 	case r.Method == "GET":
 		v, err = repo.Get(r.Context(), o, id)
 	case id != "":
@@ -36,7 +50,9 @@ func (api *api) plan(w http.ResponseWriter, r *http.Request, p principal) {
 	switch {
 	case err == nil:
 		writeJSON(w, 200, v)
-	case errors.Is(err, planner.ErrInvalid), errors.Is(err, a.ErrMissing):
+	case errors.Is(err, a.ErrMissing):
+		failure(w, r, 422, "PREFERENCES_REQUIRED", "Save scheduling preferences first")
+	case errors.Is(err, planner.ErrInvalid):
 		failure(w, r, 422, "INVALID_INPUT", "Check planning inputs and preferences")
 	case errors.Is(err, planner.ErrMissing):
 		failure(w, r, 404, "NOT_FOUND", "Plan not found")

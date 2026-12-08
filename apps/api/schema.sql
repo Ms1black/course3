@@ -103,7 +103,7 @@ CREATE TABLE availability_rules (
  start_local time NOT NULL,
  end_local time NOT NULL,
  timezone text NOT NULL,
- type text NOT NULL CHECK (type IN ('available','sleep','sport','travel','busy')),
+ type text NOT NULL CHECK (type IN ('available','work','study','sleep','sport','travel','busy')),
  CHECK (start_local <> end_local)
 );
 CREATE INDEX availability_user ON availability_rules(user_id);
@@ -193,3 +193,5 @@ COMMIT;
 ALTER TABLE user_preferences ADD COLUMN version bigint NOT NULL DEFAULT 1 CHECK(version > 0);
 ALTER TABLE documents ADD COLUMN extracted_text text NOT NULL DEFAULT '' CHECK (octet_length(extracted_text)<=1048576);
 ALTER TABLE ai_analyses ADD COLUMN version bigint NOT NULL DEFAULT 1 CHECK(version>0);
+
+ALTER TABLE tasks ADD COLUMN discarded boolean NOT NULL DEFAULT false CHECK (NOT discarded OR deleted_at IS NOT NULL);

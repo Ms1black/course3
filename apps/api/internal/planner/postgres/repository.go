@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"reflect"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -147,4 +148,55 @@ func expired(v p.Revision) bool {
 		}
 	}
 	return false
+}
+
+func (r Repository) Preview(c context.Context, owner, task string, minutes []int) (result p.Result, err error) {
+	if len(minutes) > 50 {
+		return result, p.ErrInvalid
+	}
+	for _, n := range minutes {
+		if n < 5 || n > 1440 {
+			return result, p.ErrInvalid
+		}
+	}
+	err = pgx.BeginTxFunc(c, r.DB, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		var due *time.Time
+		var priority int
+		var category string
+		e := tx.QueryRow(c, "SELECT due_at,priority,category FROM tasks WHERE user_id=$1 AND id::text=$2 AND deleted_at IS NULL", owner, task).Scan(&due, &priority, &category)
+		if errors.Is(e, pgx.ErrNoRows) {
+			return p.ErrMissing
+		}
+		if e != nil {
+			return e
+		}
+		start := time.Now().UTC().Truncate(time.Minute).Add(time.Minute)
+		s, e := snapshot(c, tx, owner, start)
+		if e != nil {
+			return e
+		}
+		keys := map[string]bool{}
+		for _, job := range s.Jobs {
+			if job.Task == task {
+				keys[job.ID] = true
+			}
+		}
+		for i, n := range minutes {
+			id := strconv.Itoa(i)
+			keys[id] = true
+			s.Jobs = append(s.Jobs, p.Job{ID: id, Task: task, Minutes: n, Priority: priority, Category: category, Split: true, Due: due})
+		}
+		v, e := p.Build(s, start)
+		if e != nil {
+			return e
+		}
+		result.Blocks = []p.Block{}
+		for _, b := range v.Blocks {
+			if keys[b.Job] {
+				result.Blocks = append(result.Blocks, b)
+			}
+		}
+		return nil
+	})
+	return
 }

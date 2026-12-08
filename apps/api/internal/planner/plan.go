@@ -17,6 +17,7 @@ type Job struct {
 	Split             bool
 	Due               *time.Time
 	Requires          []string
+	Category          string
 }
 type Block struct {
 	Job   string    `json:"subtask_id"`
@@ -85,47 +86,85 @@ func Build(s Snapshot, start time.Time) (Result, error) {
 			finished[j.ID] = true
 		}
 	}
-	for _, w := range a.Windows(start, start.In(z).AddDate(0, 0, 14), z, s.Rules, busy, minBlock) {
-		for at := w.Start; at.Before(w.End); {
-			placed := false
-			for _, j := range jobs {
-				need := remaining[j.ID]
-				if need == 0 {
-					continue
-				}
-				ready := true
-				for _, id := range j.Requires {
-					if !finished[id] {
-						ready = false
-						break
-					}
-				}
-				if !ready {
-					continue
-				}
-				end := w.End
-				if j.Due != nil && j.Due.Before(end) {
-					end = *j.Due
-				}
-				n := min(need, int(end.Sub(at)/time.Minute), s.Pref.Daily-s.Pref.Buffer-used[day(at)])
-				if n < need && need-n < minBlock {
-					n = need - minBlock
-				}
-				if n < minBlock || !j.Split && n < need {
-					continue
-				}
-				next := at.Add(time.Duration(n) * time.Minute)
-				r.Blocks = append(r.Blocks, Block{j.ID, at, next})
-				used[day(at)] += n
-				remaining[j.ID] -= n
-				finished[j.ID] = remaining[j.ID] == 0
-				at = next
-				placed = true
-				break
+	horizon := start.In(z).AddDate(0, 0, 14)
+	windows := map[string][]a.BusyBlock{}
+	for i := range jobs {
+		category := jobs[i].Category
+		if category != "work" && category != "study" {
+			category = ""
+			jobs[i].Category = category
+		}
+		if _, ok := windows[category]; ok {
+			continue
+		}
+		rules := append([]a.Rule(nil), s.Rules...)
+		for k := range rules {
+			if category != "" && rules[k].Kind == category {
+				rules[k].Kind = "available"
 			}
-			if !placed {
-				break
+		}
+		windows[category] = a.Windows(start, horizon, z, rules, busy, minBlock)
+	}
+	for at := start.UTC().Truncate(time.Minute); at.Before(horizon); {
+		nextChange := horizon
+		for category, slots := range windows {
+			for len(slots) > 0 && !at.Before(slots[0].End) {
+				slots = slots[1:]
 			}
+			windows[category] = slots
+			if len(slots) == 0 {
+				continue
+			}
+			boundary := slots[0].End
+			if at.Before(slots[0].Start) {
+				boundary = slots[0].Start
+			}
+			if boundary.Before(nextChange) {
+				nextChange = boundary
+			}
+		}
+		placed := false
+		for _, j := range jobs {
+			need := remaining[j.ID]
+			if need == 0 {
+				continue
+			}
+			ready := true
+			for _, id := range j.Requires {
+				if !finished[id] {
+					ready = false
+					break
+				}
+			}
+			if !ready {
+				continue
+			}
+			slots := windows[j.Category]
+			if len(slots) == 0 || at.Before(slots[0].Start) {
+				continue
+			}
+			end := slots[0].End
+			if j.Due != nil && j.Due.Before(end) {
+				end = *j.Due
+			}
+			n := min(need, int(end.Sub(at)/time.Minute), s.Pref.Daily-s.Pref.Buffer-used[day(at)])
+			if n < need && need-n < minBlock {
+				n = need - minBlock
+			}
+			if n < minBlock || !j.Split && n < need {
+				continue
+			}
+			next := at.Add(time.Duration(n) * time.Minute)
+			r.Blocks = append(r.Blocks, Block{j.ID, at, next})
+			used[day(at)] += n
+			remaining[j.ID] -= n
+			finished[j.ID] = remaining[j.ID] == 0
+			at = next
+			placed = true
+			break
+		}
+		if !placed {
+			at = nextChange
 		}
 	}
 	for _, j := range jobs {

@@ -23,6 +23,7 @@ type Revision struct {
 	Added   []Block `json:"added"`
 }
 type Store interface {
+	Preview(context.Context, string, string, []int) (Result, error)
 	Create(context.Context, string, string, Request) (Revision, error)
 	Get(context.Context, string, string) (Revision, error)
 	Approve(context.Context, string, string) (Revision, error)

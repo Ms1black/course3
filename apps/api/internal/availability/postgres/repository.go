@@ -99,3 +99,19 @@ func (r *Repository) Blocks(c context.Context, o string) ([]a.Block, error) {
 	}
 	return out, nil
 }
+
+func (r *Repository) RemoveInterval(c context.Context, owner, id string, weekly bool) error {
+	query := "DELETE FROM busy_blocks WHERE user_id=$1 AND id::text=$2 RETURNING id::text"
+	if weekly {
+		query = "DELETE FROM availability_rules WHERE user_id=$1 AND id::text=$2 RETURNING id::text"
+	}
+	var removed string
+	e := r.db.QueryRow(c, query, owner, id).Scan(&removed)
+	if errors.Is(e, pgx.ErrNoRows) {
+		return a.ErrMissing
+	}
+	if e != nil {
+		return unavailable
+	}
+	return nil
+}

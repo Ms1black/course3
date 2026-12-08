@@ -57,7 +57,7 @@ func (r *Repository) SaveSession(ctx context.Context, u auth.User, hash []byte, 
 }
 func (r *Repository) FindSession(ctx context.Context, hash []byte) (auth.Session, error) {
 	var s auth.Session
-	e := r.db.QueryRow(ctx, `SELECT u.id::text,u.email,s.kind,s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now()`, hash).Scan(&s.User.ID, &s.User.Email, &s.Kind, &s.Expires)
+	e := r.db.QueryRow(ctx, `SELECT u.id::text,u.email,s.kind,s.expires_at,EXISTS(SELECT 1 FROM owner_bootstrap WHERE user_id=u.id) FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now()`, hash).Scan(&s.User.ID, &s.User.Email, &s.Kind, &s.Expires, &s.User.Owner)
 	if errors.Is(e, pgx.ErrNoRows) {
 		return s, auth.ErrUnauthorized
 	}
@@ -76,4 +76,15 @@ func (r *Repository) Rotate(ctx context.Context, old, next []byte, expires time.
 		return auth.ErrUnauthorized
 	}
 	return nil
+}
+
+func (r *Repository) CreateMember(ctx context.Context, owner, email, hash string) (auth.User, error) {
+	var u auth.User
+	err := r.db.QueryRow(ctx, `INSERT INTO users(email,password_hash)
+ SELECT $2,$3 FROM owner_bootstrap WHERE user_id=$1
+ ON CONFLICT(email) DO NOTHING RETURNING id::text,email`, owner, email, hash).Scan(&u.ID, &u.Email)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return u, auth.ErrEmailTaken
+	}
+	return u, safe(err)
 }

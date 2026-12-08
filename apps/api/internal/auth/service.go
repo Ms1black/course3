@@ -20,11 +20,16 @@ import (
 var (
 	ErrInvalid      = errors.New("invalid input")
 	ErrUnauthorized = errors.New("unauthorized")
+	ErrEmailTaken   = errors.New("email already registered")
+	ErrForbidden    = errors.New("owner required")
 	ErrExists       = errors.New("owner already installed")
 	ErrLimited      = errors.New("authentication rate limited")
 )
 
-type User struct{ ID, Email string }
+type User struct {
+	ID, Email string
+	Owner     bool
+}
 type Session struct {
 	User    User
 	Kind    string
@@ -35,6 +40,7 @@ type Grant struct {
 	Session     Session
 }
 type Repository interface {
+	CreateMember(context.Context, string, string, string) (User, error)
 	CreateOwner(context.Context, string, string) (User, error)
 	Credentials(context.Context, string) (User, string, error)
 	SaveSession(context.Context, User, []byte, string, time.Time) error
@@ -85,23 +91,47 @@ func emailAddress(value string) (string, error) {
 }
 func (s *Service) Setup(ctx context.Context, email, password string) (User, error) {
 	email, e := emailAddress(email)
-	if e != nil || len(password) < 12 || len(password) > 1024 {
-		return User{}, ErrInvalid
-	}
-	if e = s.permit(); e != nil {
+	if e != nil {
 		return User{}, e
 	}
-	if e = s.acquire(ctx); e != nil {
+	hash, e := s.passwordHash(ctx, password)
+	if e != nil {
 		return User{}, e
+	}
+	return s.repo.CreateOwner(ctx, email, hash)
+}
+func (s *Service) CreateMember(ctx context.Context, actor User, email, password string) (User, error) {
+	if !actor.Owner {
+		return User{}, ErrForbidden
+	}
+	email, e := emailAddress(email)
+	if e != nil {
+		return User{}, e
+	}
+	hash, e := s.passwordHash(ctx, password)
+	if e != nil {
+		return User{}, e
+	}
+	return s.repo.CreateMember(ctx, actor.ID, email, hash)
+}
+func (s *Service) passwordHash(ctx context.Context, password string) (string, error) {
+	if len(password) < 12 || len(password) > 1024 {
+		return "", ErrInvalid
+	}
+	if e := s.permit(); e != nil {
+		return "", e
+	}
+	if e := s.acquire(ctx); e != nil {
+		return "", e
 	}
 	defer func() { <-s.hashing }()
 	salt := make([]byte, 16)
-	if _, e = rand.Read(salt); e != nil {
-		return User{}, e
+	if _, e := rand.Read(salt); e != nil {
+		return "", e
 	}
 	hash := argon2.IDKey([]byte(password), salt, 3, 64*1024, 1, 32)
 	encoded := fmt.Sprintf("$argon2id$v=19$m=65536,t=3,p=1$%s$%s", base64.RawStdEncoding.EncodeToString(salt), base64.RawStdEncoding.EncodeToString(hash))
-	return s.repo.CreateOwner(ctx, email, encoded)
+	return encoded, nil
 }
 func validPassword(encoded, password string) bool {
 	parts := strings.Split(encoded, "$")

@@ -31,6 +31,8 @@ func TestEndpoints(t *testing.T) {
 		{"swagger local", "/swagger/", "127.0.0.1:1234", nil, 200},
 		{"swagger remote", "/swagger/", "192.168.1.2:1234", nil, 403},
 		{"spec remote", "/openapi.yaml", "192.168.1.2:1234", nil, 403},
+		{"prometheus remote", "/metrics/prometheus", "192.168.1.2:1234", nil, 403},
+		{"prometheus local", "/metrics/prometheus", "127.0.0.1:1234", nil, 200},
 		{"metrics remote", "/metrics", "192.168.1.2:1234", nil, 403},
 		{"missing", "/missing", "127.0.0.1:1234", nil, 404},
 	} {

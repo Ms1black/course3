@@ -125,3 +125,21 @@ func (api *api) busy(w http.ResponseWriter, r *http.Request, p principal) {
 	}
 	writeJSON(w, 200, out)
 }
+
+func (api *api) removeInterval(w http.ResponseWriter, r *http.Request, p principal) {
+	id := r.PathValue("weekly")
+	weekly := id != ""
+	if !weekly {
+		id = r.PathValue("block")
+	}
+	err := api.options.Availability.RemoveInterval(r.Context(), p.session.User.ID, id, weekly)
+	if errors.Is(err, a.ErrMissing) {
+		failure(w, r, 404, "NOT_FOUND", "Interval not found")
+		return
+	}
+	if err != nil {
+		api.availabilityError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

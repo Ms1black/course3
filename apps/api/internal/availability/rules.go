@@ -17,7 +17,7 @@ type Rule struct {
 func NewRule(kind, zone string, days []time.Weekday, start, end int) (Rule, error) {
 	var rule Rule
 	switch kind {
-	case "available", "sleep", "sport", "travel", "busy":
+	case "available", "work", "study", "sleep", "sport", "travel", "busy":
 	default:
 		return rule, errors.New("invalid availability type")
 	}

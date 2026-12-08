@@ -2,6 +2,9 @@
 package app
 
 import (
+	"course3/apps/api/internal/training"
+	trainingpg "course3/apps/api/internal/training/postgres"
+
 	"context"
 	"course3/apps/api/internal/ai"
 	"course3/apps/api/internal/ai/gigachat"
@@ -90,6 +93,16 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		}
 		listener = tls.NewListener(listener, &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert}})
 	}
+	trainingCtx, stopTraining := context.WithCancel(ctx)
+	trainingDone := make(chan struct{})
+	go func() {
+		defer close(trainingDone)
+		training.Run(trainingCtx, trainingpg.Repository{DB: pool}, cfg.DBTimeout, logger)
+	}()
+	defer func() {
+		stopTraining()
+		<-trainingDone
+	}()
 	logger.Info("HTTP server started", "address", listener.Addr().String())
 	return serve(ctx, server, listener, cfg.ShutdownTimeout)
 }

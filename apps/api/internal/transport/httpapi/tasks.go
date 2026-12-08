@@ -12,6 +12,7 @@ import (
 )
 
 type Tasks interface {
+	ChangeArchive(context.Context, string, string, int64, bool) error
 	Create(context.Context, string, tasks.Fields) (tasks.Task, error)
 	List(context.Context, string, tasks.Filter) ([]tasks.Task, error)
 	Get(context.Context, string, string) (tasks.Task, error)
@@ -154,7 +155,11 @@ func (a *api) taskResult(w http.ResponseWriter, r *http.Request, t tasks.Task, e
 	writeJSON(w, status, taskResponse(t, true))
 }
 func (a *api) createTask(w http.ResponseWriter, r *http.Request, p principal) {
-	var in taskInput
+	var in struct {
+		taskInput
+		DailyCount int    `json:"daily_count"`
+		Timezone   string `json:"timezone"`
+	}
 	if e := decodeLimit(w, r, &in, 65536); e != nil {
 		a.businessError(w, r, e)
 		return
@@ -164,7 +169,7 @@ func (a *api) createTask(w http.ResponseWriter, r *http.Request, p principal) {
 		a.businessError(w, r, e)
 		return
 	}
-	t, e := a.options.Tasks.Create(r.Context(), p.session.User.ID, tasks.Fields{Title: in.Title.value, Description: in.Description.value, Category: in.Category.value, Priority: in.Priority.value, DueAt: d})
+	t, e := a.options.Tasks.Create(r.Context(), p.session.User.ID, tasks.Fields{Title: in.Title.value, Description: in.Description.value, Category: in.Category.value, Priority: in.Priority.value, DueAt: d, DailyCount: in.DailyCount, Timezone: in.Timezone})
 	if e == nil {
 		w.Header().Set("Location", "/v1/tasks/"+t.ID)
 	}
@@ -178,7 +183,7 @@ func (a *api) listTasks(w http.ResponseWriter, r *http.Request, p principal) {
 			return
 		}
 	}
-	f := tasks.Filter{Limit: 50, Status: q.Get("status"), Category: q.Get("category")}
+	f := tasks.Filter{Archived: r.URL.Path == "/v1/tasks/archived", Limit: 50, Status: q.Get("status"), Category: q.Get("category")}
 	var e error
 	if q.Has("limit") {
 		f.Limit, e = strconv.Atoi(q.Get("limit"))
@@ -305,4 +310,28 @@ func (a *api) deleteSubtask(w http.ResponseWriter, r *http.Request, p principal)
 	}
 	t, e := a.options.Tasks.DeleteSubtask(r.Context(), p.session.User.ID, r.PathValue("subtask"), v)
 	a.taskResult(w, r, t, e, 200)
+}
+
+func (a *api) restoreTask(w http.ResponseWriter, r *http.Request, p principal) {
+	v, e := revision(r)
+	if e == nil {
+		e = a.options.Tasks.ChangeArchive(r.Context(), p.session.User.ID, r.PathValue("task"), v, true)
+	}
+	if e != nil {
+		a.businessError(w, r, e)
+		return
+	}
+	w.WriteHeader(204)
+}
+
+func (a *api) discardTask(w http.ResponseWriter, r *http.Request, p principal) {
+	v, e := revision(r)
+	if e == nil {
+		e = a.options.Tasks.ChangeArchive(r.Context(), p.session.User.ID, r.PathValue("task"), v, false)
+	}
+	if e != nil {
+		a.businessError(w, r, e)
+		return
+	}
+	w.WriteHeader(204)
 }

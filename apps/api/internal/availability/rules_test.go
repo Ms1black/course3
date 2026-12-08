@@ -6,7 +6,7 @@ import (
 )
 
 func TestExclusionsOverrideAvailability(t *testing.T) {
-	for _, kind := range []string{"sleep", "sport", "travel"} {
+	for _, kind := range []string{"sleep", "sport", "travel", "work", "study"} {
 		rule, e := NewRule(kind, "Europe/Moscow", []time.Weekday{time.Monday}, 23*60, 7*60)
 		if e != nil {
 			t.Fatal(e)

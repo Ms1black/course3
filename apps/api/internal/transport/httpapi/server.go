@@ -46,6 +46,7 @@ type api struct {
 	options                                               Options
 	requests                                              atomic.Uint64
 	failures                                              atomic.Uint64
+	timings                                               requestHistogram
 	clientErrors, serverErrors, completed, durationMicros atomic.Uint64
 }
 
@@ -56,9 +57,11 @@ func New(readiness ReadinessChecker, logger *slog.Logger, spec []byte, options O
 	mux.HandleFunc("GET /readyz", a.ready)
 	mux.HandleFunc("GET /openapi.yaml", a.localOnly(a.openapi))
 	mux.HandleFunc("GET /swagger/", a.localOnly(a.swagger))
+	mux.HandleFunc("GET /metrics/prometheus", a.localOnly(a.prometheusMetrics))
 	mux.HandleFunc("GET /metrics", a.localOnly(a.metrics))
 	if options.Identity != nil {
 		if options.Reviews != nil {
+			mux.HandleFunc("GET /v1/tasks/{task}/analyses/latest", a.guard(a.review))
 			mux.HandleFunc("GET /v1/analyses/{analysis}", a.guard(a.review))
 			mux.HandleFunc("PATCH /v1/analyses/{analysis}", a.guard(a.review))
 			mux.HandleFunc("POST /v1/analyses/{analysis}/approve", a.guard(a.review))
@@ -78,6 +81,7 @@ func New(readiness ReadinessChecker, logger *slog.Logger, spec []byte, options O
 			mux.HandleFunc("POST /v1/calendar-sync-results", a.guard(a.calendar))
 		}
 		if options.Planner != nil {
+			mux.HandleFunc("POST /v1/tasks/{task}/schedule-preview", a.guard(a.plan))
 			for _, route := range []string{"POST /v1/plans/proposals", "GET /v1/plans/proposals/{id}", "POST /v1/plans/proposals/{id}/approve", "GET /v1/plans/current", "POST /v1/replans/proposals", "POST /v1/replans/proposals/{id}/approve"} {
 				mux.HandleFunc(route, a.guard(a.plan))
 			}
@@ -85,6 +89,8 @@ func New(readiness ReadinessChecker, logger *slog.Logger, spec []byte, options O
 		if options.Availability != nil {
 			mux.HandleFunc("GET /v1/preferences", a.guard(a.preferences))
 			mux.HandleFunc("PUT /v1/preferences", a.guard(a.preferences))
+			mux.HandleFunc("DELETE /v1/availability-rules/{weekly}", a.guard(a.removeInterval))
+			mux.HandleFunc("DELETE /v1/busy-blocks/{block}", a.guard(a.removeInterval))
 			mux.HandleFunc("GET /v1/availability-rules", a.guard(a.weekly))
 			mux.HandleFunc("POST /v1/availability-rules", a.guard(a.weekly))
 			mux.HandleFunc("GET /v1/busy-blocks", a.guard(a.busy))
@@ -95,13 +101,17 @@ func New(readiness ReadinessChecker, logger *slog.Logger, spec []byte, options O
 		mux.HandleFunc("POST /v1/auth/login", a.sensitive(a.login))
 		mux.HandleFunc("POST /v1/auth/logout", a.guard(a.logout))
 		mux.HandleFunc("POST /v1/auth/refresh", a.guard(a.refresh))
+		mux.HandleFunc("POST /v1/users", a.guard(a.createMember))
 		mux.HandleFunc("GET /v1/me", a.guard(a.me))
 		if options.Tasks != nil {
 			mux.HandleFunc("POST /v1/tasks", a.guard(a.createTask))
+			mux.HandleFunc("GET /v1/tasks/archived", a.guard(a.listTasks))
 			mux.HandleFunc("GET /v1/tasks", a.guard(a.listTasks))
 			mux.HandleFunc("GET /v1/tasks/{task}", a.guard(a.getTask))
 			mux.HandleFunc("PATCH /v1/tasks/{task}", a.guard(a.updateTask))
 			mux.HandleFunc("DELETE /v1/tasks/{task}", a.guard(a.deleteTask))
+			mux.HandleFunc("POST /v1/tasks/{task}/discard", a.guard(a.discardTask))
+			mux.HandleFunc("POST /v1/tasks/{task}/restore", a.guard(a.restoreTask))
 			mux.HandleFunc("POST /v1/tasks/{task}/subtasks", a.guard(a.addSubtask))
 			mux.HandleFunc("GET /v1/tasks/{task}/subtasks", a.guard(a.listSubtasks))
 			mux.HandleFunc("GET /v1/subtasks/{subtask}", a.guard(a.getSubtask))
