@@ -24,7 +24,7 @@ type Client struct {
 
 // Public root distributed at https://gu-st.ru/content/lending/russian_trusted_root_ca_pem.crt.
 //
-//go:embed russian_trusted_root.pem
+//go:embed russian_trusted_root.crt
 var providerRoot []byte
 
 func New(key, scope, model string) *Client {
