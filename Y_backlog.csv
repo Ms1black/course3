@@ -12,17 +12,17 @@ Y-010,E2 Task Core,CRUD tasks/subtasks + категории/дедлайны/в�
 Y-011,E2 Task Core,"Регулярная доступность, busy blocks, preferences",6,Y-010,спортивные/сон/поездки блокируют планирование,DONE
 Y-012,E2 Task Core,"Work logs, завершение и адаптивная корректировка оценок",6,Y-010,фактическое время учтено; outlier не ломает прогноз,DONE
 Y-013,E3 Documents & AI,"Локальное хранение, PDF text extraction",5,"Y-009,Y-010",разбор текстового PDF; image-only маркируется unsupported,DONE
-Y-014,E3 Documents & AI,AI provider interface + реальный облачный адаптер,6,"Y-005,Y-013",реальный запрос и лимит/timeout; нет отправки без consent,IN_PROGRESS
+Y-014,E3 Documents & AI,AI provider interface + реальный облачный адаптер,6,"Y-005,Y-013",реальный запрос и лимит/timeout; нет отправки без consent,DONE
 Y-015,E3 Documents & AI,Structured output validation + review/edit/approve,7,"Y-014,Y-010",невалидный ответ не утверждается; ручная правка сохраняется,DONE
 Y-016,E4 Scheduling,"Interval engine: timezone, recurrence, busy/rest, 5-min rule",8,Y-011,"нет overlap, DST и границы суток покрыты тестами",DONE
 Y-017,E4 Scheduling,"Constraint scheduler: dependencies, capacity, priority, deadlines",10,"Y-016,Y-015",план выполним или явный infeasible result,DONE
 Y-018,E4 Scheduling,"Plan revision, approval, replan disruption and idempotency",8,"Y-017,Y-012",история неизменна; подтверждение атомарно; нет дублей,DONE
 Y-019,E5 Clients,"React web: login/setup, today, tasks, upload+review",10,"Y-008,Y-010,Y-015",сквозной сценарий по HTTP; доступные сообщения ошибок,DONE
 Y-020,E5 Clients,"React calendar + approve/replan, caching of last plan",7,"Y-019,Y-018","план виден, подтверждается, последняя версия офлайн read-only",DONE
-Y-021,E5 Clients,"SwiftUI native auth, today/tasks/upload/review/schedule",16,"Y-008,Y-015,Y-018","на iPhone iOS18+ реальные API, не только mocks",IN_PROGRESS
+Y-021,E5 Clients,"SwiftUI native auth, today/tasks/upload/review/schedule",16,"Y-008,Y-015,Y-018","на iPhone iOS18+ реальные API, не только mocks",DONE
 Y-022,E5 Clients,"EventKit write/export, per-event mapping, permission/error UI",7,"Y-021,Y-018",события записаны после подтверждения; без дублей,DONE
 Y-023,E5 Clients,"SwiftUI cache, offline read-only; LAN TLS trust setup",6,Y-021,чтение кэша без сети; только защищённое соединение,IN_PROGRESS
 Y-024,E6 Hardening,API integration/security tests + critical E2E,8,"Y-018,Y-019,Y-021",8 критических сценариев проходят на тестовых данных,DONE
 Y-025,E6 Hardening,"Метрики, приватные логи, request-id, таймауты",4,"Y-004,Y-014",нет PII в логах; видны ошибки и latency,DONE
 Y-026,E6 Hardening,"Локальные резервные копии БД+файлов, restore drill",5,"Y-003,Y-013",из копии успешно восстановлены задача+файл,DONE
-Y-027,E6 Hardening,"CI final, device test, runbook, security gate",6,"Y-006,Y-022,Y-024,Y-026","сборка чистая, на iPhone сценарий, README для восстановления",IN_PROGRESS
+Y-027,E6 Hardening,"CI final, device test, runbook, security gate",6,"Y-006,Y-022,Y-024,Y-026","сборка чистая, на iPhone сценарий, README для восстановления",DONE
